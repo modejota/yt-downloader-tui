@@ -3,6 +3,7 @@ import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
 import { loadDefaults, saveDefaults } from "@/config/index";
+import { connectQueueHistory, loadUnfinishedJobs } from "@/download-queue/history";
 import { createDownloadQueue } from "@/download-queue/queue";
 import { createYoutubeExtractionService } from "@/extraction/index";
 import { applyLanguage } from "@/i18n/index";
@@ -35,7 +36,7 @@ export function App() {
     void cleanupOldBinary();
     const updateAbort = new AbortController();
 
-    loadDefaults().then(async (defaults) => {
+    Promise.all([loadDefaults(), loadUnfinishedJobs()]).then(async ([defaults, unfinishedJobs]) => {
       await applyLanguage(defaults.language);
       const extraction = createYoutubeExtractionService();
       const mediaPipeline = createMediaPipeline();
@@ -43,8 +44,10 @@ export function App() {
         extraction,
         mediaPipeline,
         maxConcurrentDownloads: defaults.maxConcurrentDownloads,
+        initialJobs: unfinishedJobs,
       });
       connectQueueStore(downloadQueue);
+      connectQueueHistory(downloadQueue);
       setServices({
         defaults,
         extraction,
@@ -217,9 +220,13 @@ export function Flow() {
             selection,
             destination,
             embedMetadata: defaults.embedMetadata,
+            normalizeAudio: defaults.normalizeAudio,
           });
           setFlow({ screen: "home", notice: t("app.videoEnqueued", { title: video.title }) });
         }}
+        onSkip={() =>
+          setFlow({ screen: "home", notice: t("app.videoSkipped", { title: video.title }) })
+        }
         onBack={() => setFlow({ screen: "format-selection", video })}
       />
     );
@@ -258,10 +265,13 @@ export function Flow() {
     <PlaylistDestinationScreen
       playlist={flow.playlist}
       pairs={flow.pairs}
-      onDone={(count) =>
+      onDone={(count, skipped) =>
         setFlow({
           screen: "home",
-          notice: t("app.playlistEnqueued", { count, playlistTitle: flow.playlist.title }),
+          notice:
+            skipped > 0
+              ? t("app.playlistEnqueuedWithSkips", { count, skipped })
+              : t("app.playlistEnqueued", { count, playlistTitle: flow.playlist.title }),
         })
       }
       onBack={() =>

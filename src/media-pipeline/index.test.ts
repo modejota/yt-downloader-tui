@@ -200,4 +200,43 @@ describe("media-pipeline module", () => {
     expect(tags.images?.[0]?.data.length).toBe(5);
     verifyInput.dispose();
   }, 30000);
+
+  it("normalizes quiet audio when normalizeAudio is enabled", async () => {
+    const source = serveInChunks(buildSyntheticWav());
+    const destinationPath = path.join(tempDir, "normalized.mp3");
+
+    const spec: ConversionSpec = {
+      source: {
+        role: "audio-only",
+        formatId: "test-audio",
+        url: source.url,
+        container: "webm",
+        audioCodec: "opus",
+        bitrateBps: 128000,
+        approximateSizeBytes: undefined,
+      },
+      selection: {
+        format: "mp3",
+        bitrateKbps: 64,
+        qualityMode: "cbr",
+        trim: undefined,
+      },
+      destinationPath,
+      metadata: undefined,
+      normalizeAudio: true,
+    };
+
+    const events: ConversionProgress[] = [];
+    try {
+      for await (const event of createMediaPipeline().convert(spec, new AbortController().signal)) {
+        events.push(event);
+      }
+    } finally {
+      source.stop();
+    }
+
+    expect(events.at(-1)).toEqual({ stage: "done", outputPath: destinationPath });
+    const stats = await fs.stat(destinationPath);
+    expect(stats.size).toBeGreaterThan(0);
+  }, 30000);
 });

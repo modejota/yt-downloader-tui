@@ -293,6 +293,35 @@ describe("createDownloadQueue", () => {
     expect(calls).toBe(2);
   });
 
+  it("clears completed and cancelled jobs while keeping errored jobs", async () => {
+    let calls = 0;
+    const extraction = extractionWith(() => {
+      calls += 1;
+      if (calls === 2) return Promise.reject(new DomainError("video-unavailable", "gone"));
+      return Promise.resolve([audioCandidate()]);
+    });
+    const queue = createDownloadQueue({
+      extraction,
+      mediaPipeline: scriptedMediaPipeline(),
+      maxConcurrentDownloads: 1,
+      delay: immediateDelay(),
+    });
+
+    const okId = enqueue(queue, "v1", "ok.mp3");
+    const errId = enqueue(queue, "v2", "err.mp3");
+    await waitForStatus(queue, okId, "completed");
+    await waitForStatus(queue, errId, "error");
+
+    let latest: DownloadQueueSnapshot = { jobs: [] };
+    queue.subscribe((snapshot) => {
+      latest = snapshot;
+    });
+    expect(latest.jobs).toHaveLength(2);
+
+    queue.clearFinished();
+    expect(latest.jobs.map((job) => job.id)).toEqual([errId]);
+  });
+
   it("cancels a pending job without ever starting it", async () => {
     const gates = new Map<string, () => void>();
     let getFormatCandidatesCalls = 0;

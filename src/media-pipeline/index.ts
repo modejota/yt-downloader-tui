@@ -64,7 +64,7 @@ async function runConversion(
   });
 
   try {
-    const plan = planAudioConversion(spec.source, spec.selection);
+    const plan = planAudioConversion(spec.source, spec.selection, spec.normalizeAudio ?? false);
     const output = new Output({
       format: plan.outputFormat,
       target: new FilePathTarget(spec.destinationPath),

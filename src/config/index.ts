@@ -6,6 +6,7 @@ import * as v from "valibot";
 
 import {
   DEFAULT_SETTINGS,
+  DUPLICATE_POLICIES,
   LANGUAGES,
   MAX_CONCURRENT_DOWNLOADS_HARD_CAP,
   QUEUE_PANEL_POSITIONS,
@@ -46,6 +47,8 @@ export function defaultsSchema(downloadFolderFallback: string) {
       DEFAULT_SETTINGS.queuePanelPosition,
     ),
     embedMetadata: v.fallback(v.boolean(), DEFAULT_SETTINGS.embedMetadata),
+    duplicatePolicy: v.fallback(v.picklist(DUPLICATE_POLICIES), DEFAULT_SETTINGS.duplicatePolicy),
+    normalizeAudio: v.fallback(v.boolean(), DEFAULT_SETTINGS.normalizeAudio),
     hasSeenLegalNotice: v.fallback(v.boolean(), DEFAULT_SETTINGS.hasSeenLegalNotice),
   });
 

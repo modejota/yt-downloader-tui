@@ -3,6 +3,7 @@ import path from "node:path";
 import os from "node:os";
 
 import { DomainError } from "@/errors/domain-error";
+import type { DuplicatePolicy } from "@/domain/config";
 import type { Destination } from "@/domain/queue";
 
 const MAX_COLLISION_SUFFIX = 10000;
@@ -67,6 +68,38 @@ export async function resolveDownloadDirectory(
 
   await createDirectory(targetPath);
   return targetPath;
+}
+
+export type DestinationResolution =
+  | { readonly kind: "ready"; readonly destination: Destination }
+  | { readonly kind: "skipped"; readonly destination: Destination };
+
+/** Resolves a destination filename according to the configured duplicate policy. */
+export async function resolveDestinationWithPolicy(
+  directoryPath: string,
+  baseFileName: string,
+  extension: string,
+  policy: DuplicatePolicy,
+): Promise<DestinationResolution> {
+  const sanitized = sanitizeFilename(baseFileName);
+  const base = `${sanitized}.${extension}`;
+
+  if (policy === "overwrite") {
+    return { kind: "ready", destination: { directoryPath, fileName: base } };
+  }
+
+  if (policy === "skip") {
+    const exists = await pathExists(path.join(directoryPath, base));
+    return {
+      kind: exists ? "skipped" : "ready",
+      destination: { directoryPath, fileName: base },
+    };
+  }
+
+  return {
+    kind: "ready",
+    destination: await resolveDestination(directoryPath, baseFileName, extension),
+  };
 }
 
 /** Resolves a destination filename, uniquified with numeric suffixes on collision. */

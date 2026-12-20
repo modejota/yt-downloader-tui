@@ -43,6 +43,9 @@ function fakeServices(): Services {
     retry() {
       throw new Error("not used in this test");
     },
+    clearFinished() {
+      throw new Error("not used in this test");
+    },
     setMaxConcurrentDownloads() {
       throw new Error("not used in this test");
     },

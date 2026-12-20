@@ -51,6 +51,7 @@ export type ConversionSpec = {
   readonly selection: MediaSelection;
   readonly destinationPath: string;
   readonly metadata: EmbeddedMetadata | undefined;
+  readonly normalizeAudio?: boolean;
 };
 
 export type ConversionProgress =

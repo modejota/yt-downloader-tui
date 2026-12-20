@@ -7,6 +7,10 @@ export type QueuePanelPosition = (typeof QUEUE_PANEL_POSITIONS)[number];
 export const LANGUAGES = ["system", "en", "es"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
+/** What to do when a destination filename already exists on disk. */
+export const DUPLICATE_POLICIES = ["rename", "overwrite", "skip"] as const;
+export type DuplicatePolicy = (typeof DUPLICATE_POLICIES)[number];
+
 /** Persisted user preferences that pre-fill every selector. */
 export type Defaults = {
   readonly language: Language;
@@ -18,6 +22,8 @@ export type Defaults = {
   readonly searchResultsCount: number;
   readonly queuePanelPosition: QueuePanelPosition;
   readonly embedMetadata: boolean;
+  readonly duplicatePolicy: DuplicatePolicy;
+  readonly normalizeAudio: boolean;
   readonly hasSeenLegalNotice: boolean;
 };
 
@@ -34,5 +40,7 @@ export const DEFAULT_SETTINGS: Defaults = {
   searchResultsCount: 30,
   queuePanelPosition: "bottom",
   embedMetadata: true,
+  duplicatePolicy: "rename",
+  normalizeAudio: false,
   hasSeenLegalNotice: false,
 };

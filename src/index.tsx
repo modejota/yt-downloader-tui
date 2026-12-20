@@ -1,12 +1,11 @@
 import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 
-import { APP_VERSION } from "@/updater/index";
+import { runCliIfRequested } from "@/cli/index";
 import { App } from "@/ui/app";
 
-if (process.argv.includes("--version") || process.argv.includes("-v")) {
-  console.log(`yt-downloader-tui v${APP_VERSION}`);
-  process.exit(0);
+if (await runCliIfRequested(process.argv.slice(2))) {
+  process.exit(process.exitCode ?? 0);
 }
 
 // Screens report DomainErrors themselves; OpenTUI's console overlay would show users stack traces.

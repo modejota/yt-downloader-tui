@@ -4,7 +4,9 @@
     "tagline": "YouTube, directo a tu terminal",
     "starting": "Iniciando…",
     "videoEnqueued": "\"{{title}}\" añadido a la cola.",
+    "videoSkipped": "\"{{title}}\" ya existe — omitido.",
     "playlistEnqueued": "{{count}} descargas de \"{{playlistTitle}}\" añadidas a la cola.",
+    "playlistEnqueuedWithSkips": "{{count}} añadidas, {{skipped}} ya existían y se omitieron.",
     "unexpectedError": "Algo salió mal de forma inesperada.",
     "unexpectedErrorHint": "Tus descargas en cola siguen en marcha. Pulsa Enter para volver a empezar."
   },
@@ -23,6 +25,7 @@
     "submit": "Enviar",
     "cancelJob": "Cancelar trabajo",
     "retryJob": "Reintentar fallido",
+    "clearFinished": "Limpiar terminados",
     "restart": "Volver a empezar"
   },
   "home": {
@@ -163,6 +166,13 @@
       "right": "Derecha"
     },
     "metadataLabel": "Metadata",
+    "duplicatesLabel": "Duplicados",
+    "duplicates": {
+      "rename": "Renombrar",
+      "overwrite": "Sobrescribir",
+      "skip": "Omitir"
+    },
+    "normalizeLabel": "Normalizar",
     "yes": "Sí",
     "no": "No",
     "best": "Máxima",

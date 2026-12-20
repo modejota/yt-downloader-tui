@@ -14,6 +14,7 @@ import type {
   FormatCandidate,
   MediaSelection,
 } from "@/domain/media";
+import { createAudioNormalizer } from "@/media-pipeline/normalize";
 
 /** Everything mediabunny needs to turn one source stream into the user's selected audio file. */
 export type AudioConversionPlan = {
@@ -51,6 +52,7 @@ const BITRATE_MODES = {
 export function planAudioConversion(
   source: FormatCandidate,
   selection: MediaSelection,
+  normalizeAudio = false,
 ): AudioConversionPlan {
   const codec = AUDIO_CODECS[selection.format];
   const outputFormat = OUTPUT_FORMATS[selection.format]();
@@ -60,6 +62,7 @@ export function planAudioConversion(
       : { start: selection.trim.startSeconds, end: selection.trim.endSeconds };
 
   const canRemux =
+    !normalizeAudio &&
     codec === source.audioCodec &&
     (selection.bitrateKbps === "max" ||
       selection.bitrateKbps === Math.round(source.bitrateBps / 1000)) &&
@@ -75,5 +78,9 @@ export function planAudioConversion(
             selection.qualityMode === undefined ? undefined : BITRATE_MODES[selection.qualityMode],
         });
 
-  return { outputFormat, audio: { codec, quality, forceTranscode: true }, trim, mode: "transcode" };
+  const audio: ConversionAudioOptions = normalizeAudio
+    ? { codec, quality, forceTranscode: true, process: createAudioNormalizer() }
+    : { codec, quality, forceTranscode: true };
+
+  return { outputFormat, audio, trim, mode: "transcode" };
 }

@@ -3,6 +3,7 @@ import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
 import {
+  DUPLICATE_POLICIES,
   LANGUAGES,
   MAX_CONCURRENT_DOWNLOADS_HARD_CAP,
   QUEUE_PANEL_POSITIONS,
@@ -173,6 +174,22 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
       label: t("settings.metadataLabel"),
       choices: choicesFor("embedMetadata", [false, true], (embed) =>
         embed ? t("settings.yes") : t("settings.no"),
+      ),
+    },
+    {
+      kind: "choice",
+      id: "duplicate-policy",
+      label: t("settings.duplicatesLabel"),
+      choices: choicesFor("duplicatePolicy", DUPLICATE_POLICIES, (policy) =>
+        t(`settings.duplicates.${policy}`),
+      ),
+    },
+    {
+      kind: "choice",
+      id: "normalize-audio",
+      label: t("settings.normalizeLabel"),
+      choices: choicesFor("normalizeAudio", [false, true], (normalize) =>
+        normalize ? t("settings.yes") : t("settings.no"),
       ),
     },
     { kind: "heading", label: t("settings.aboutHeading") },

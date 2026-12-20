@@ -4,7 +4,9 @@
     "tagline": "YouTube, delivered to your terminal",
     "starting": "Starting…",
     "videoEnqueued": "\"{{title}}\" added to the queue.",
+    "videoSkipped": "\"{{title}}\" already exists — skipped.",
     "playlistEnqueued": "{{count}} downloads from \"{{playlistTitle}}\" added to the queue.",
+    "playlistEnqueuedWithSkips": "{{count}} added, {{skipped}} already existed and were skipped.",
     "unexpectedError": "Something unexpected went wrong.",
     "unexpectedErrorHint": "Your queued downloads keep running. Press Enter to start over."
   },
@@ -23,6 +25,7 @@
     "submit": "Submit",
     "cancelJob": "Cancel job",
     "retryJob": "Retry failed",
+    "clearFinished": "Clear finished",
     "restart": "Start over"
   },
   "home": {
@@ -163,6 +166,13 @@
       "right": "Right"
     },
     "metadataLabel": "Metadata",
+    "duplicatesLabel": "Duplicates",
+    "duplicates": {
+      "rename": "Rename",
+      "overwrite": "Overwrite",
+      "skip": "Skip"
+    },
+    "normalizeLabel": "Normalize",
     "yes": "Yes",
     "no": "No",
     "best": "Best",

@@ -29,6 +29,7 @@ export type DownloadJob = {
   readonly selection: MediaSelection;
   readonly destination: Destination;
   readonly embedMetadata: boolean;
+  readonly normalizeAudio?: boolean;
   readonly state: DownloadJobState;
 };
 

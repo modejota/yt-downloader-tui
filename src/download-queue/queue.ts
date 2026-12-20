@@ -15,11 +15,12 @@ import { i18n } from "@/i18n/index";
 import { selectConversionSource } from "@/download-queue/select-conversion-source";
 import { realDelay, withNetworkRetry, type Delay } from "@/download-queue/retry";
 
-type DownloadJobRequest = {
+export type DownloadJobRequest = {
   readonly video: Video;
   readonly selection: MediaSelection;
   readonly destination: Destination;
   readonly embedMetadata: boolean;
+  readonly normalizeAudio?: boolean;
 };
 
 export type Unsubscribe = () => void;
@@ -30,6 +31,8 @@ export interface DownloadQueue {
   cancel(id: DownloadJobId): void;
   /** Re-queues a failed or cancelled job from scratch. No-op for other states. */
   retry(id: DownloadJobId): void;
+  /** Removes completed and cancelled jobs from the queue list. */
+  clearFinished(): void;
   /** Updates concurrency cap live and immediately starts pending jobs if slots opened. */
   setMaxConcurrentDownloads(limit: number): void;
   subscribe(listener: (snapshot: DownloadQueueSnapshot) => void): Unsubscribe;
@@ -41,6 +44,8 @@ export type DownloadQueueOptions = {
   readonly maxConcurrentDownloads: number;
   /** Injectable backoff clock; defaults to a real timer. Tests supply a fake to skip real waits. */
   readonly delay?: Delay;
+  /** Previously unfinished jobs restored from disk on startup. */
+  readonly initialJobs?: readonly DownloadJobRequest[];
 };
 
 function isTerminal(state: DownloadJobState): boolean {
@@ -60,7 +65,7 @@ function embeddedMetadataFor(job: DownloadJob): EmbeddedMetadata | undefined {
  * The download-queue state machine + concurrency limiter.
  */
 export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueue {
-  const { extraction, mediaPipeline, delay = realDelay } = options;
+  const { extraction, mediaPipeline, delay = realDelay, initialJobs = [] } = options;
   let concurrencyLimit = Math.max(1, options.maxConcurrentDownloads);
 
   const jobsById = new Map<DownloadJobId, DownloadJob>();
@@ -100,6 +105,7 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
       selection: job.selection,
       destinationPath: path.join(job.destination.directoryPath, job.destination.fileName),
       metadata: embeddedMetadataFor(job),
+      normalizeAudio: job.normalizeAudio,
     };
 
     for await (const event of mediaPipeline.convert(spec, signal)) {
@@ -187,6 +193,17 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
     startPendingJobs();
   }
 
+  function clearFinished(): void {
+    let removed = false;
+    for (const [id, job] of jobsById) {
+      if (job.state.status === "completed" || job.state.status === "cancelled") {
+        jobsById.delete(id);
+        removed = true;
+      }
+    }
+    if (removed) notify();
+  }
+
   function setMaxConcurrentDownloads(limit: number): void {
     concurrencyLimit = Math.max(1, limit);
     startPendingJobs();
@@ -198,5 +215,9 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
     return () => listeners.delete(listener);
   }
 
-  return { enqueue, cancel, retry, setMaxConcurrentDownloads, subscribe };
+  for (const job of initialJobs) {
+    enqueue(job);
+  }
+
+  return { enqueue, cancel, retry, clearFinished, setMaxConcurrentDownloads, subscribe };
 }

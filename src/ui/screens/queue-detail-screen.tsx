@@ -39,6 +39,10 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
       for (const job of jobs) {
         if (isJobRetryable(job.state)) downloadQueue.retry(job.id);
       }
+      return;
+    }
+    if (key.name === "c" && !key.ctrl) {
+      downloadQueue.clearFinished();
     }
   });
 
@@ -64,6 +68,7 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
         { keys: "↑↓", label: t("hints.move") },
         { keys: "Enter", label: t("hints.cancelJob") },
         { keys: "R", label: t("hints.retryJob") },
+        { keys: "C", label: t("hints.clearFinished") },
         { keys: "Esc", label: t("hints.close") },
       ]}
     >
