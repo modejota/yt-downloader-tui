@@ -2,18 +2,17 @@ import { useEffect, useState } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
-import { loadDefaults, saveDefaults } from "@/config/index";
-import { connectQueueHistory, loadUnfinishedJobs } from "@/download-queue/history";
+import { loadDefaultsSync, saveDefaults } from "@/config/index";
+import { connectQueueHistory, loadUnfinishedJobsSync } from "@/download-queue/history";
 import { createDownloadQueue } from "@/download-queue/queue";
 import { createYoutubeExtractionService } from "@/extraction/index";
-import { applyLanguage } from "@/i18n/index";
+import { applyLanguage, applyLanguageSync } from "@/i18n/index";
 import { createMediaPipeline } from "@/media-pipeline/index";
 import { checkForUpdate, cleanupOldBinary } from "@/updater/index";
-import { glyphs, palette } from "@/ui/theme";
 import { HOME_SCREEN, type FlowState } from "@/ui/flow";
 import { ServicesProvider, useServices, type Services } from "@/ui/services-context";
 import { connectQueueStore } from "@/ui/queue-store";
-import { AppFrame, Spinner } from "@/ui/components/chrome";
+import { AppFrame } from "@/ui/components/chrome";
 import { QueuePanel } from "@/ui/components/queue-panel";
 import { ErrorBoundary } from "@/ui/components/error-boundary";
 import { HomeScreen } from "@/ui/screens/home-screen";
@@ -30,52 +29,49 @@ import { LegalNoticeScreen } from "@/ui/screens/legal-notice-screen";
 const FLOW_ELEMENT = <Flow />;
 
 export function App() {
-  const [services, setServices] = useState<Services | undefined>(undefined);
+  const [services, setServices] = useState<Services>(() => {
+    const defaults = loadDefaultsSync();
+    const unfinishedJobs = loadUnfinishedJobsSync();
+    applyLanguageSync(defaults.language);
+
+    const extraction = createYoutubeExtractionService();
+    const mediaPipeline = createMediaPipeline();
+
+    const downloadQueue = createDownloadQueue({
+      extraction,
+      mediaPipeline,
+      maxConcurrentDownloads: defaults.maxConcurrentDownloads,
+      initialJobs: unfinishedJobs,
+    });
+
+    connectQueueStore(downloadQueue);
+    connectQueueHistory(downloadQueue);
+
+    return {
+      defaults,
+      extraction,
+      mediaPipeline,
+      downloadQueue,
+      updateDefaults: (updated) => {
+        void applyLanguage(updated.language);
+        downloadQueue.setMaxConcurrentDownloads(updated.maxConcurrentDownloads);
+        setServices((current) => ({ ...current, defaults: updated }));
+      },
+      setAvailableUpdate: (availableUpdate) => {
+        setServices((current) => ({ ...current, availableUpdate }));
+      },
+    };
+  });
 
   useEffect(() => {
     void cleanupOldBinary();
+
     const updateAbort = new AbortController();
 
-    Promise.all([loadDefaults(), loadUnfinishedJobs()]).then(async ([defaults, unfinishedJobs]) => {
-      await applyLanguage(defaults.language);
-      const extraction = createYoutubeExtractionService();
-      const mediaPipeline = createMediaPipeline();
+    void checkForUpdate({ signal: updateAbort.signal }).then((result) => {
+      if (result.kind !== "available") return;
 
-      const downloadQueue = createDownloadQueue({
-        extraction,
-        mediaPipeline,
-        maxConcurrentDownloads: defaults.maxConcurrentDownloads,
-        initialJobs: unfinishedJobs,
-      });
-
-      connectQueueStore(downloadQueue);
-      connectQueueHistory(downloadQueue);
-      setServices({
-        defaults,
-        extraction,
-        mediaPipeline,
-        downloadQueue,
-        updateDefaults: (updated) => {
-          void applyLanguage(updated.language);
-          downloadQueue.setMaxConcurrentDownloads(updated.maxConcurrentDownloads);
-          setServices((current) =>
-            current === undefined ? current : { ...current, defaults: updated },
-          );
-        },
-        setAvailableUpdate: (availableUpdate) => {
-          setServices((current) =>
-            current === undefined ? current : { ...current, availableUpdate },
-          );
-        },
-      });
-
-      // Non-blocking background update check; fails silently when offline.
-      void checkForUpdate({ signal: updateAbort.signal }).then((result) => {
-        if (result.kind !== "available") return;
-        setServices((current) =>
-          current === undefined ? current : { ...current, availableUpdate: result },
-        );
-      });
+      setServices((current) => ({ ...current, availableUpdate: result }));
     });
 
     return () => updateAbort.abort();
@@ -83,39 +79,12 @@ export function App() {
 
   return (
     <AppFrame>
-      {services === undefined ? (
-        <StartingUp />
-      ) : (
-        <ServicesProvider services={services}>
-          <ErrorBoundary>
-            <Onboarding />
-          </ErrorBoundary>
-        </ServicesProvider>
-      )}
+      <ServicesProvider services={services}>
+        <ErrorBoundary>
+          <Onboarding />
+        </ErrorBoundary>
+      </ServicesProvider>
     </AppFrame>
-  );
-}
-
-function StartingUp() {
-  const { t } = useTranslation();
-
-  return (
-    <box
-      style={{
-        flexDirection: "column",
-        flexGrow: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        gap: 1,
-      }}
-    >
-      <text>
-        <span fg={palette.accent}>{glyphs.play} </span>
-        <span fg={palette.text}>{t("app.title")}</span>
-      </text>
-      <text fg={palette.dimmer}>{t("app.tagline")}</text>
-      <Spinner label={t("app.starting")} />
-    </box>
   );
 }
 

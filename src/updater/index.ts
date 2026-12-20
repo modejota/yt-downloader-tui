@@ -47,26 +47,37 @@ export function compareSemver(a: string, b: string): number {
   return Bun.semver.order(a.trim().replace(/^v/u, ""), b.trim().replace(/^v/u, ""));
 }
 
+export function targetAssetNames(
+  version: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): readonly string[] {
+  const clean = version.replace(/^v/u, "");
+
+  if (platform === "win32" && arch === "x64") {
+    return [
+      `yt-downloader-tui-v${clean}-windows-x64.exe.zst`,
+      `yt-downloader-tui-v${clean}-windows-x64.exe`,
+    ];
+  }
+
+  if (platform === "linux" && (arch === "x64" || arch === "arm64")) {
+    return [`yt-downloader-tui-v${clean}-linux-${arch}.tar.gz`];
+  }
+
+  if (platform === "darwin" && (arch === "x64" || arch === "arm64")) {
+    return [`yt-downloader-tui-v${clean}-darwin-${arch}.tar.gz`];
+  }
+
+  return [];
+}
+
 export function targetAssetName(
   version: string,
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
 ): string | undefined {
-  const clean = version.replace(/^v/u, "");
-
-  if (platform === "win32" && arch === "x64") {
-    return `yt-downloader-tui-v${clean}-windows-x64.exe`;
-  }
-
-  if (platform === "linux" && (arch === "x64" || arch === "arm64")) {
-    return `yt-downloader-tui-v${clean}-linux-${arch}.tar.gz`;
-  }
-
-  if (platform === "darwin" && (arch === "x64" || arch === "arm64")) {
-    return `yt-downloader-tui-v${clean}-darwin-${arch}.tar.gz`;
-  }
-
-  return undefined;
+  return targetAssetNames(version, platform, arch).at(-1);
 }
 
 export function parseSha256Sums(text: string): ReadonlyMap<string, string> {
@@ -130,16 +141,21 @@ export async function checkForUpdate(
       return { kind: "up-to-date", currentVersion };
     }
 
-    const expectedAsset = targetAssetName(latestVersion);
+    const expectedAssets = targetAssetNames(latestVersion);
 
-    if (expectedAsset === undefined) {
+    if (expectedAssets.length === 0) {
       return { kind: "error", message: `No release asset for ${process.platform}-${process.arch}` };
     }
 
-    const asset = release.assets.find((item) => item.name === expectedAsset);
+    const asset = expectedAssets
+      .map((name) => release.assets.find((item) => item.name === name))
+      .find((found) => found !== undefined);
 
     if (asset === undefined) {
-      return { kind: "error", message: `Release v${latestVersion} is missing ${expectedAsset}` };
+      return {
+        kind: "error",
+        message: `Release v${latestVersion} is missing ${expectedAssets[0]}`,
+      };
     }
 
     const checksums = release.assets.find((item) => item.name === "SHA256SUMS.txt");
@@ -214,9 +230,10 @@ export async function installUpdate(
     }
 
     if (process.platform === "win32") {
+      const exeBytes = update.assetName.endsWith(".zst") ? Bun.zstdDecompressSync(bytes) : bytes;
       const stagedExe = `${stagingPath}.exe`;
       const backupExe = `${execPath}.old`;
-      await fs.writeFile(stagedExe, bytes);
+      await fs.writeFile(stagedExe, exeBytes);
       await fs.rm(backupExe, { force: true }).catch(() => undefined);
       // Windows permits renaming a running .exe; the new binary takes its place immediately.
       await fs.rename(execPath, backupExe);

@@ -1,3 +1,4 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -95,6 +96,19 @@ function toRequest(raw: v.InferOutput<typeof persistedJobSchema>): DownloadJobRe
     embedMetadata: raw.embedMetadata,
     normalizeAudio: raw.normalizeAudio,
   };
+}
+
+export function loadUnfinishedJobsSync(
+  filePath: string = historyFilePath(),
+): readonly DownloadJobRequest[] {
+  try {
+    const text = fsSync.readFileSync(filePath, "utf-8");
+    const parsed = v.parse(historySchema, JSON.parse(text));
+
+    return parsed.map(toRequest);
+  } catch {
+    return [];
+  }
 }
 
 export async function loadUnfinishedJobs(

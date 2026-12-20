@@ -45,6 +45,8 @@ function buildTarget(target: Target): void {
     "build",
     "--compile",
     `--target=bun-${target}`,
+    "--bytecode",
+    "--format=esm",
     "--minify",
     "--trim",
     "--trim-locales=en,es",

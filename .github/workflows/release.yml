@@ -60,12 +60,14 @@ jobs:
       - name: Build Windows executable with embedded icon
         run: bun scripts/build.ts windows-x64
 
-      - name: Package Windows executable
+      - name: Package Windows executable (raw + Zstd for fast auto-updates)
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}".TrimStart("v")
           New-Item -ItemType Directory -Force release | Out-Null
-          Move-Item "dist/yt-downloader-tui-windows-x64.exe" "release/yt-downloader-tui-v${version}-windows-x64.exe"
+          $exe = "release/yt-downloader-tui-v${version}-windows-x64.exe"
+          Move-Item "dist/yt-downloader-tui-windows-x64.exe" $exe
+          bun -e "const b = await Bun.file('$exe').bytes(); await Bun.write('$exe.zst', Bun.zstdCompressSync(b, { level: 19 }));"
 
       - uses: actions/upload-artifact@v4
         with:

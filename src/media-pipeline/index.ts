@@ -1,12 +1,8 @@
-import { Conversion, FilePathTarget, Output, type MetadataTags } from "mediabunny";
+import type { MetadataTags } from "mediabunny";
 
 import { DomainError } from "@/errors/domain-error";
 import type { ConversionProgress, ConversionSpec, MediaPipeline } from "@/domain/ports";
-
-import { planAudioConversion } from "@/media-pipeline/conversion-plan";
 import { createProgressChannel } from "@/media-pipeline/progress-channel";
-import { ensureCodecsRegistered, openStreamedInput } from "@/media-pipeline/streamed-input";
-import { fetchMetadataTags } from "@/media-pipeline/tagging";
 
 type PushProgress = (event: ConversionProgress) => void;
 
@@ -21,8 +17,6 @@ async function* convert(
   spec: ConversionSpec,
   signal: AbortSignal,
 ): AsyncGenerator<ConversionProgress> {
-  ensureCodecsRegistered();
-
   const channel = createProgressChannel<ConversionProgress>();
   runConversion(spec, channel.push, signal).then(channel.close, (cause: unknown) =>
     channel.fail(signal.aborted ? cause : toDomainError(cause)),
@@ -37,6 +31,21 @@ async function runConversion(
   push: PushProgress,
   signal: AbortSignal,
 ): Promise<void> {
+  // Load mediabunny and WASM codecs lazily on first download so TUI startup stays fast and light.
+  const [
+    { Conversion, FilePathTarget, Output },
+    { planAudioConversion },
+    { ensureCodecsRegistered, openStreamedInput },
+    { fetchMetadataTags },
+  ] = await Promise.all([
+    import("mediabunny"),
+    import("@/media-pipeline/conversion-plan"),
+    import("@/media-pipeline/streamed-input"),
+    import("@/media-pipeline/tagging"),
+  ]);
+
+  ensureCodecsRegistered();
+
   // Fetch cover art up front so tagging never resets an in-progress download/conversion bar.
   let metadataTags: MetadataTags | undefined;
 
@@ -53,10 +62,12 @@ async function runConversion(
 
   const input = await openStreamedInput(spec.source, signal, (bytesReceived, bytesTotal) => {
     if (conversionStarted) return;
+
     const now = performance.now();
     const isComplete = bytesTotal !== undefined && bytesReceived >= bytesTotal;
 
     if (!isComplete && lastProgressAt > 0 && now - lastProgressAt < PROGRESS_THROTTLE_MS) return;
+
     lastProgressAt = now;
 
     if (bytesTotal !== undefined && bytesTotal > 0) {
@@ -85,6 +96,7 @@ async function runConversion(
 
     if (!conversion.isValid) {
       const reasons = conversion.discardedTracks.map((discarded) => discarded.reason).join(", ");
+
       throw new DomainError("conversion", "Could not prepare the media conversion.", { reasons });
     }
 

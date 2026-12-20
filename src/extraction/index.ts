@@ -1,6 +1,6 @@
 import vm from "node:vm";
 
-import { Innertube, Log, Platform, YTNodes } from "youtubei.js";
+import type { Innertube } from "youtubei.js";
 
 import type { ExtractionService, PlaylistPage, ResolvedSource, SearchPage } from "@/domain/ports";
 import type { FormatCandidate, PlaylistId, Video, VideoId } from "@/domain/media";
@@ -23,7 +23,6 @@ const UNSUPPORTED_SOURCE_MESSAGE =
 const VIDEO_UNAVAILABLE_MESSAGE =
   "This video is not available (it may be private, deleted, or unavailable in your region).";
 
-/** Rewrites youtubei.js exceptions into DomainErrors for the rest of the app. */
 function toDomainError(cause: unknown, context: Readonly<Record<string, string>>): DomainError {
   if (cause instanceof DomainError) return cause;
 
@@ -64,18 +63,6 @@ function toDomainError(cause: unknown, context: Readonly<Record<string, string>>
   );
 }
 
-function installJavascriptEvaluator(): void {
-  // data.output is generated from YouTube's own player script (untrusted, and reachable via a
-  // network MITM). Run it in a bare vm context instead of `new Function` so it has no access to
-  // `process`, `require`, the filesystem, or this module's scope.
-  Platform.shim.eval = async (data) => {
-    const sandbox = vm.createContext(Object.create(null));
-    const run = vm.compileFunction(data.output, [], { parsingContext: sandbox });
-
-    return run();
-  };
-}
-
 /**
  * youtubei.js pages continue from the live response object, so the opaque page tokens handed to
  * the UI map back to the stored response. Each token is single-use.
@@ -96,38 +83,60 @@ function createContinuationStore<Page>(expiredMessage: string) {
       const page = pages.get(token);
       pages.delete(token);
 
-      if (page === undefined)
+      if (page === undefined) {
         throw new DomainError("unknown", expiredMessage, { pageToken: token });
+      }
 
       return page;
     },
   };
 }
 
+type YoutubeModule = typeof import("youtubei.js");
+
 type PlaylistResponse = Awaited<ReturnType<Innertube["getPlaylist"]>>;
 
 type SearchResponse = Awaited<ReturnType<Innertube["search"]>>;
 
 export function createYoutubeExtractionService(): ExtractionService {
-  installJavascriptEvaluator();
-  // youtubei.js reports parser drift (YouTube shipping new node types) as multi-page warnings with
-  // stack traces; they are for its maintainers, and real failures still reach us as exceptions.
-  Log.setLevel(Log.Level.NONE);
+  let pendingModule: Promise<YoutubeModule> | undefined;
 
-  // The session is created lazily (warmed up right away) so the app starts offline and a failed
-  // session surfaces as a request error, then gets recreated by the next request.
+  function loadYoutubeModule(): Promise<YoutubeModule> {
+    pendingModule ??= import("youtubei.js").then((mod) => {
+      // data.output is generated from YouTube's own player script (untrusted, and reachable via a
+      // network MITM). Run it in a bare vm context instead of `new Function` so it has no access to
+      // `process`, `require`, the filesystem, or this module's scope.
+      mod.Platform.shim.eval = async (data) => {
+        const sandbox = vm.createContext(Object.create(null));
+        const run = vm.compileFunction(data.output, [], { parsingContext: sandbox });
+
+        return run();
+      };
+
+      // youtubei.js reports parser drift as multi-page warnings; real failures still throw.
+      mod.Log.setLevel(mod.Log.Level.NONE);
+
+      return mod;
+    });
+
+    return pendingModule;
+  }
+
+  // The session is created lazily so the app starts offline and renders frame 1 before parsing
+  // youtubei.js; a failed session surfaces as a request error and gets recreated on the next call.
   let pendingClient: Promise<Innertube> | undefined;
 
   function getClient(): Promise<Innertube> {
-    pendingClient ??= Innertube.create().catch((cause: unknown) => {
-      pendingClient = undefined;
-      throw cause;
-    });
+    pendingClient ??= loadYoutubeModule()
+      .then((mod) => mod.Innertube.create())
+      .catch((cause: unknown) => {
+        pendingClient = undefined;
+
+        throw cause;
+      });
 
     return pendingClient;
   }
-
-  getClient().catch(() => undefined);
 
   const playlistContinuations = createContinuationStore<PlaylistResponse>(
     "This playlist page is no longer available; reopen it.",
@@ -197,6 +206,8 @@ export function createYoutubeExtractionService(): ExtractionService {
     signal.throwIfAborted();
 
     try {
+      const { YTNodes } = await loadYoutubeModule();
+
       let state =
         pageToken === undefined
           ? { page: await (await getClient()).search(query, { type: "video" }), consumed: 0 }
@@ -228,6 +239,7 @@ export function createYoutubeExtractionService(): ExtractionService {
         }
 
         if (stoppedMidFeed || !state.page.has_continuation) break;
+
         state = { page: await state.page.getContinuation(), consumed: 0 };
         consumedBefore = 0;
         servedFromFeed = 0;
@@ -255,6 +267,8 @@ export function createYoutubeExtractionService(): ExtractionService {
     signal.throwIfAborted();
 
     try {
+      const { YTNodes } = await loadYoutubeModule();
+
       const page =
         pageToken === undefined
           ? await (await getClient()).getPlaylist(playlistId)
@@ -284,7 +298,7 @@ export function createYoutubeExtractionService(): ExtractionService {
 
     try {
       const client = await getClient();
-      // ANDROID is the one client whose stream URLs are reliably fetchable
+      // ANDROID is the one client whose stream URLs are reliably fetchable.
       const raw = await client.getBasicInfo(videoId, { client: "ANDROID" });
 
       const allFormats = [

@@ -1,3 +1,4 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -68,6 +69,18 @@ export function configFilePath(): string {
   const xdgConfigHome = process.env["XDG_CONFIG_HOME"] ?? path.join(os.homedir(), ".config");
 
   return path.join(xdgConfigHome, "yt-downloader-tui", "config.json");
+}
+
+export function loadDefaultsSync(configPath: string = configFilePath()): Defaults {
+  const schema = defaultsSchema(defaultDownloadsFolder());
+
+  try {
+    const text = fsSync.readFileSync(configPath, "utf-8");
+
+    return v.parse(schema, JSON.parse(text));
+  } catch {
+    return v.parse(schema, {});
+  }
 }
 
 export async function loadDefaults(configPath: string = configFilePath()): Promise<Defaults> {

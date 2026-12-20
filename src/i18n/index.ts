@@ -36,6 +36,10 @@ void i18next.use(initReactI18next).init({
   initAsync: false,
 });
 
+export function applyLanguageSync(language: Language): void {
+  void i18next.changeLanguage(resolveLanguage(language));
+}
+
 export async function applyLanguage(language: Language): Promise<void> {
   await i18next.changeLanguage(resolveLanguage(language));
 }
