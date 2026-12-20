@@ -43,27 +43,8 @@ const githubReleaseSchema = v.object({
 
 export type UpdateFetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
-export function parseSemver(raw: string): readonly [number, number, number] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/u.exec(raw.trim());
-
-  if (match === null) return undefined;
-
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
 export function compareSemver(a: string, b: string): number {
-  const pa = parseSemver(a);
-  const pb = parseSemver(b);
-
-  if (pa === undefined || pb === undefined) return 0;
-
-  for (let i = 0; i < 3; i += 1) {
-    const diff = pa[i]! - pb[i]!;
-
-    if (diff !== 0) return diff;
-  }
-
-  return 0;
+  return Bun.semver.order(a.trim().replace(/^v/u, ""), b.trim().replace(/^v/u, ""));
 }
 
 export function targetAssetName(

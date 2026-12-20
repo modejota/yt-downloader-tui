@@ -1,19 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  checkForUpdate,
-  compareSemver,
-  parseSemver,
-  parseSha256Sums,
-  targetAssetName,
-} from "@/updater/index";
+import { checkForUpdate, compareSemver, parseSha256Sums, targetAssetName } from "@/updater/index";
 
 describe("updater helpers", () => {
-  it("GIVEN semver strings WHEN parsing and comparing THEN orders versions with or without leading v", () => {
-    expect(parseSemver("v1.2.3")).toEqual([1, 2, 3]);
-    expect(parseSemver("1.2.3")).toEqual([1, 2, 3]);
-    expect(parseSemver("invalid")).toBeUndefined();
-
+  it("GIVEN semver strings WHEN comparing THEN orders versions with or without leading v", () => {
     expect(compareSemver("1.2.0", "1.1.9")).toBeGreaterThan(0);
     expect(compareSemver("v2.0.0", "1.9.9")).toBeGreaterThan(0);
     expect(compareSemver("1.0.0", "1.0.0")).toBe(0);
