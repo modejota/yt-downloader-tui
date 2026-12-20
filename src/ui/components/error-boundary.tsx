@@ -6,6 +6,7 @@ import { glyphs, palette } from "@/ui/theme";
 import { useScreenHints } from "@/ui/components/chrome";
 
 type Props = { readonly children: ReactNode };
+
 type State = { readonly failed: boolean };
 
 /**
@@ -24,6 +25,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.failed) {
       return <CrashNotice onRestart={() => this.setState({ failed: false })} />;
     }
+
     return this.props.children;
   }
 }

@@ -19,6 +19,7 @@ export type TranslationKey = NestedKeyOf<typeof en>;
 /** The OS locale, narrowed to a supported language (English otherwise). */
 function detectSystemLanguage(): SupportedLanguage {
   const locale = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
+
   return locale.startsWith("es") ? "es" : "en";
 }
 

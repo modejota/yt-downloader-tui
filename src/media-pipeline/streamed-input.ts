@@ -29,10 +29,12 @@ export async function openStreamedInput(
   onDownloadProgress: (bytesReceived: number, bytesTotal: number | undefined) => void,
 ): Promise<Input> {
   const { url } = candidate;
+
   const response = await fetch(url, { signal }).catch((cause: unknown) => {
     if (signal.aborted) throw cause;
     throw new DomainError("network", "Could not connect to download the media stream.", { url });
   });
+
   if (!response.ok) {
     if (response.status === 429) {
       throw new DomainError("rate-limited", "The media stream rate-limited this request (429).", {
@@ -40,11 +42,13 @@ export async function openStreamedInput(
         status: "429",
       });
     }
+
     throw new DomainError("network", `The media stream responded with status ${response.status}.`, {
       url,
       status: String(response.status),
     });
   }
+
   if (response.body === null) {
     throw new DomainError("network", "The source stream returned no data.", { url });
   }
@@ -52,6 +56,7 @@ export async function openStreamedInput(
   const contentLength = response.headers.get("content-length");
   const bytesTotal = contentLength === null ? undefined : Number(contentLength);
   let bytesReceived = 0;
+
   const trackedBody = response.body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {

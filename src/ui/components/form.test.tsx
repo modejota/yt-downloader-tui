@@ -7,6 +7,7 @@ import { Form, choicesOf, type FormRow } from "@/ui/components/form";
 function Harness() {
   const [value, setValue] = useState("A");
   const [submitted, setSubmitted] = useState(false);
+
   const rows: readonly FormRow[] = [
     { kind: "heading", label: "Section" },
     {
@@ -49,7 +50,7 @@ function interact(fireInput: () => void): Promise<void> {
 }
 
 describe("Form", () => {
-  it("changes the focused choice with ←/→ and wraps around", async () => {
+  it("GIVEN a focused choice row WHEN pressing left or right THEN cycles choices and wraps around", async () => {
     const setup = await testRender(<Harness />, { width: 60, height: 12 });
 
     try {
@@ -74,7 +75,7 @@ describe("Form", () => {
     }
   });
 
-  it("moves between rows with ↑/↓ and triggers actions with Enter", async () => {
+  it("GIVEN a form with choices and actions WHEN moving down and pressing Enter THEN triggers the action", async () => {
     const setup = await testRender(<Harness />, { width: 60, height: 12 });
 
     try {
@@ -91,7 +92,7 @@ describe("Form", () => {
     }
   });
 
-  it("shows every choice of every row at once", async () => {
+  it("GIVEN a form WHEN rendered THEN displays all choices and actions at once", async () => {
     const setup = await testRender(<Harness />, { width: 60, height: 12 });
 
     try {

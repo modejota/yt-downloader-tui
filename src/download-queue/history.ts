@@ -55,7 +55,6 @@ const persistedJobSchema = v.object({
 
 const historySchema = v.array(persistedJobSchema);
 
-/** Path to the persisted unfinished-downloads file, alongside `config.json`. */
 export function historyFilePath(configPath: string = configFilePath()): string {
   return path.join(path.dirname(configPath), "history.json");
 }
@@ -98,13 +97,13 @@ function toRequest(raw: v.InferOutput<typeof persistedJobSchema>): DownloadJobRe
   };
 }
 
-/** Loads unfinished jobs saved from a previous session. Never throws on missing/corrupt files. */
 export async function loadUnfinishedJobs(
   filePath: string = historyFilePath(),
 ): Promise<readonly DownloadJobRequest[]> {
   try {
     const text = await fs.readFile(filePath, "utf-8");
     const parsed = v.parse(historySchema, JSON.parse(text));
+
     return parsed.map(toRequest);
   } catch {
     return [];
@@ -136,11 +135,13 @@ export function connectQueueHistory(
   filePath: string = historyFilePath(),
 ): Unsubscribe {
   let lastKey = "";
+
   return queue.subscribe((snapshot) => {
     const key = snapshot.jobs
       .filter(isUnfinished)
       .map((job) => job.id)
       .join(",");
+
     if (key === lastKey) return;
     lastKey = key;
     void saveUnfinishedJobs(snapshot.jobs, filePath).catch(() => undefined);

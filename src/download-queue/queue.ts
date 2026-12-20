@@ -27,13 +27,9 @@ export type Unsubscribe = () => void;
 
 export interface DownloadQueue {
   enqueue(job: DownloadJobRequest): DownloadJobId;
-  /** Valid in any state except "completed". No-op otherwise. */
   cancel(id: DownloadJobId): void;
-  /** Re-queues a failed or cancelled job from scratch. No-op for other states. */
   retry(id: DownloadJobId): void;
-  /** Removes completed and cancelled jobs from the queue list. */
   clearFinished(): void;
-  /** Updates concurrency cap live and immediately starts pending jobs if slots opened. */
   setMaxConcurrentDownloads(limit: number): void;
   subscribe(listener: (snapshot: DownloadQueueSnapshot) => void): Unsubscribe;
 }
@@ -54,6 +50,7 @@ function isTerminal(state: DownloadJobState): boolean {
 
 function embeddedMetadataFor(job: DownloadJob): EmbeddedMetadata | undefined {
   if (!job.embedMetadata) return undefined;
+
   return {
     title: job.video.title,
     artist: job.video.channelName,
@@ -61,9 +58,6 @@ function embeddedMetadataFor(job: DownloadJob): EmbeddedMetadata | undefined {
   };
 }
 
-/**
- * The download-queue state machine + concurrency limiter.
- */
 export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueue {
   const { extraction, mediaPipeline, delay = realDelay, initialJobs = [] } = options;
   let concurrencyLimit = Math.max(1, options.maxConcurrentDownloads);
@@ -79,12 +73,14 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
 
   function notify(): void {
     const current = snapshot();
+
     for (const listener of listeners) listener(current);
   }
 
   /** Terminal states are final: late progress from an aborted job must not resurrect it. */
   function updateJobState(id: DownloadJobId, state: DownloadJobState): void {
     const existing = jobsById.get(id);
+
     if (existing === undefined || isTerminal(existing.state)) return;
     jobsById.set(id, { ...existing, state });
     notify();
@@ -95,11 +91,13 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
 
     const candidates = await extraction.getFormatCandidates(job.video.id, signal);
     const source = selectConversionSource(candidates);
+
     if (source === undefined) {
       throw new DomainError("format-unavailable", "No audio stream is available for this video.", {
         videoId: job.video.id,
       });
     }
+
     const spec = {
       source,
       selection: job.selection,
@@ -145,6 +143,7 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
         onRetry: (attempt, maxAttempts) =>
           updateJobState(job.id, { status: "retrying", attempt, maxAttempts }),
       });
+
       updateJobState(job.id, { status: "completed", outputPath });
     } catch (cause) {
       updateJobState(job.id, {
@@ -161,6 +160,7 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
   function startPendingJobs(): void {
     while (runningJobs.size < concurrencyLimit) {
       const next = [...jobsById.values()].find((job) => job.state.status === "pending");
+
       if (next === undefined) return;
       // runJob registers itself in runningJobs and leaves "pending" synchronously, before its first await.
       void runJob(next);
@@ -168,10 +168,12 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
   }
 
   function enqueue(request: DownloadJobRequest): DownloadJobId {
+    // JUSTIFICATION: randomUUID mints a fresh unique token and this queue is the sole issuer of DownloadJobIds.
     const id = crypto.randomUUID() as DownloadJobId;
     jobsById.set(id, { ...request, id, state: { status: "pending" } });
     notify();
     startPendingJobs();
+
     return id;
   }
 
@@ -182,12 +184,14 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
 
   function retry(id: DownloadJobId): void {
     const existing = jobsById.get(id);
+
     if (
       existing === undefined ||
       (existing.state.status !== "error" && existing.state.status !== "cancelled")
     ) {
       return;
     }
+
     jobsById.set(id, { ...existing, state: { status: "pending" } });
     notify();
     startPendingJobs();
@@ -195,12 +199,14 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
 
   function clearFinished(): void {
     let removed = false;
+
     for (const [id, job] of jobsById) {
       if (job.state.status === "completed" || job.state.status === "cancelled") {
         jobsById.delete(id);
         removed = true;
       }
     }
+
     if (removed) notify();
   }
 
@@ -212,6 +218,7 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
   function subscribe(listener: (snapshot: DownloadQueueSnapshot) => void): Unsubscribe {
     listeners.add(listener);
     listener(snapshot());
+
     return () => listeners.delete(listener);
   }
 

@@ -68,10 +68,12 @@ function parseChoice<T extends string>(
   | { readonly ok: true; readonly value: T | undefined }
   | { readonly ok: false; readonly error: string } {
   if (value === undefined) return { ok: true, value: undefined };
+
   const lowered = value.toLowerCase();
-  if ((allowed as readonly string[]).includes(lowered)) {
-    return { ok: true, value: lowered as T };
-  }
+  const matched = allowed.find((candidate) => candidate === lowered);
+
+  if (matched !== undefined) return { ok: true, value: matched };
+
   return {
     ok: false,
     error: `Invalid ${flag} "${value}". Expected one of: ${allowed.join(", ")}.`,
@@ -84,35 +86,43 @@ function parseBitrate(
   | { readonly ok: true; readonly value: AudioBitrate | undefined }
   | { readonly ok: false; readonly error: string } {
   if (value === undefined) return { ok: true, value: undefined };
+
   if (value.toLowerCase() === "max") return { ok: true, value: "max" };
   const num = Number(value);
+
   if (!Number.isInteger(num) || num < 1) {
     return { ok: false, error: `Invalid --bitrate "${value}". Use a positive integer or "max".` };
   }
+
   return { ok: true, value: num };
+}
+
+function parseRawCliArgs(argv: readonly string[]) {
+  return parseArgs({
+    args: [...argv],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      format: { type: "string", short: "f" },
+      bitrate: { type: "string", short: "b" },
+      mode: { type: "string", short: "m" },
+      out: { type: "string", short: "o" },
+      duplicates: { type: "string" },
+      normalize: { type: "boolean" },
+      "no-metadata": { type: "boolean" },
+      version: { type: "boolean", short: "v" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
 }
 
 export function parseCliArgs(argv: readonly string[]): CliCommand {
   if (argv.length === 0) return { kind: "tui" };
 
-  let parsed: ReturnType<typeof parseArgs>;
+  let parsed: ReturnType<typeof parseRawCliArgs>;
+
   try {
-    parsed = parseArgs({
-      args: [...argv],
-      allowPositionals: true,
-      strict: true,
-      options: {
-        format: { type: "string", short: "f" },
-        bitrate: { type: "string", short: "b" },
-        mode: { type: "string", short: "m" },
-        out: { type: "string", short: "o" },
-        duplicates: { type: "string" },
-        normalize: { type: "boolean" },
-        "no-metadata": { type: "boolean" },
-        version: { type: "boolean", short: "v" },
-        help: { type: "boolean", short: "h" },
-      },
-    });
+    parsed = parseRawCliArgs(argv);
   } catch (cause) {
     return {
       kind: "error",
@@ -120,10 +130,12 @@ export function parseCliArgs(argv: readonly string[]): CliCommand {
     };
   }
 
-  if (parsed.values["help"] === true) return { kind: "help" };
-  if (parsed.values["version"] === true) return { kind: "version" };
+  if (parsed.values.help === true) return { kind: "help" };
+
+  if (parsed.values.version === true) return { kind: "version" };
 
   const url = parsed.positionals[0];
+
   if (url === undefined) {
     return {
       kind: "error",
@@ -131,28 +143,20 @@ export function parseCliArgs(argv: readonly string[]): CliCommand {
     };
   }
 
-  const format = parseChoice(
-    parsed.values["format"] as string | undefined,
-    AUDIO_FORMATS,
-    "--format",
-  );
+  const format = parseChoice(parsed.values.format, AUDIO_FORMATS, "--format");
+
   if (!format.ok) return { kind: "error", message: format.error };
 
-  const bitrate = parseBitrate(parsed.values["bitrate"] as string | undefined);
+  const bitrate = parseBitrate(parsed.values.bitrate);
+
   if (!bitrate.ok) return { kind: "error", message: bitrate.error };
 
-  const mode = parseChoice(
-    parsed.values["mode"] as string | undefined,
-    AUDIO_QUALITY_MODES,
-    "--mode",
-  );
+  const mode = parseChoice(parsed.values.mode, AUDIO_QUALITY_MODES, "--mode");
+
   if (!mode.ok) return { kind: "error", message: mode.error };
 
-  const duplicates = parseChoice(
-    parsed.values["duplicates"] as string | undefined,
-    DUPLICATE_POLICIES,
-    "--duplicates",
-  );
+  const duplicates = parseChoice(parsed.values.duplicates, DUPLICATE_POLICIES, "--duplicates");
+
   if (!duplicates.ok) return { kind: "error", message: duplicates.error };
 
   return {
@@ -161,9 +165,9 @@ export function parseCliArgs(argv: readonly string[]): CliCommand {
     format: format.value,
     bitrate: bitrate.value,
     mode: mode.value,
-    outDir: parsed.values["out"] as string | undefined,
+    outDir: parsed.values.out,
     duplicates: duplicates.value,
-    normalize: parsed.values["normalize"] === true ? true : undefined,
+    normalize: parsed.values.normalize === true ? true : undefined,
     noMetadata: parsed.values["no-metadata"] === true ? true : undefined,
   };
 }
@@ -173,9 +177,11 @@ function buildSelection(
   defaults: Defaults,
 ): MediaSelection {
   const format = command.format ?? defaults.defaultAudioFormat;
+
   if (!isLossyAudioFormat(format)) {
     return { format, bitrateKbps: "max", qualityMode: undefined, trim: undefined };
   }
+
   return {
     format,
     bitrateKbps: command.bitrate ?? defaults.defaultAudioBitrateKbps,
@@ -190,19 +196,25 @@ function buildSelection(
  */
 export async function runCliIfRequested(argv: readonly string[]): Promise<boolean> {
   const command = parseCliArgs(argv);
+
   if (command.kind === "tui") return false;
 
   if (command.kind === "version") {
     console.log(`yt-downloader-tui v${APP_VERSION}`);
+
     return true;
   }
+
   if (command.kind === "help") {
     console.log(CLI_HELP_TEXT);
+
     return true;
   }
+
   if (command.kind === "error") {
     console.error(`Error: ${command.message}\nRun with --help for usage.`);
     process.exitCode = 1;
+
     return true;
   }
 
@@ -231,6 +243,7 @@ export async function runCliIfRequested(argv: readonly string[]): Promise<boolea
       directoryPath = await resolveDownloadDirectory(baseFolder, resolved.playlist.title);
       videos = [];
       let pageToken: string | undefined;
+
       do {
         const page = await extraction.listPlaylistItems(resolved.playlist.id, pageToken, signal);
         videos.push(...page.items);
@@ -240,6 +253,7 @@ export async function runCliIfRequested(argv: readonly string[]): Promise<boolea
 
     await ensureWritable(directoryPath);
     const ext = outputExtension(selection);
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline,
@@ -252,19 +266,23 @@ export async function runCliIfRequested(argv: readonly string[]): Promise<boolea
 
     for (let i = 0; i < videos.length; i += 1) {
       const video = videos[i]!;
+
       const baseName = isPlaylist
         ? `${String(i + 1).padStart(indexWidth, "0")} - ${video.title}`
         : video.title;
+
       const dest = await resolveDestinationWithPolicy(
         directoryPath,
         baseName,
         ext,
         duplicatePolicy,
       );
+
       if (dest.kind === "skipped") {
         console.log(`Skipped (exists): ${dest.destination.fileName}`);
         continue;
       }
+
       queue.enqueue({
         video,
         selection,
@@ -279,12 +297,15 @@ export async function runCliIfRequested(argv: readonly string[]): Promise<boolea
 
     const failed = await new Promise<number>((resolve) => {
       const announced = new Set<string>();
+
       const unsubscribe = queue.subscribe((snapshot) => {
         let doneCount = 0;
         let errorCount = 0;
+
         for (const job of snapshot.jobs) {
           if (job.state.status === "completed") {
             doneCount += 1;
+
             if (!announced.has(job.id)) {
               announced.add(job.id);
               console.log(`Saved: ${job.state.outputPath}`);
@@ -292,6 +313,7 @@ export async function runCliIfRequested(argv: readonly string[]): Promise<boolea
           } else if (job.state.status === "error") {
             doneCount += 1;
             errorCount += 1;
+
             if (!announced.has(job.id)) {
               announced.add(job.id);
               console.error(`Failed (${job.video.title}): ${job.state.message}`);
@@ -300,6 +322,7 @@ export async function runCliIfRequested(argv: readonly string[]): Promise<boolea
             doneCount += 1;
           }
         }
+
         if (doneCount >= enqueued) {
           unsubscribe();
           resolve(errorCount);

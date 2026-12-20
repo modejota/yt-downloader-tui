@@ -140,7 +140,7 @@ function interact(fireInput: () => void | Promise<void>): Promise<void> {
 }
 
 describe("Flow", () => {
-  it("goes from a search query on Home to the search results screen", async () => {
+  it("GIVEN the Home screen WHEN submitting a search query THEN navigates to search results", async () => {
     const setup = await testRender(
       <AppFrame>
         <ServicesProvider services={fakeServices()}>
@@ -165,7 +165,7 @@ describe("Flow", () => {
     }
   });
 
-  it("moves from a picked search result into the format-selection screen", async () => {
+  it("GIVEN search results WHEN picking a video THEN navigates to format selection", async () => {
     const setup = await testRender(
       <AppFrame>
         <ServicesProvider services={fakeServices()}>
@@ -197,7 +197,7 @@ describe("Flow", () => {
     }
   });
 
-  it("goes from a pasted playlist URL, through item selection, to the format-selection mode prompt", async () => {
+  it("GIVEN a playlist URL WHEN selecting items and confirming THEN navigates to the playlist format prompt", async () => {
     const setup = await testRender(
       <AppFrame>
         <ServicesProvider services={fakeServices(fakePlaylistExtraction())}>

@@ -1,4 +1,3 @@
-/** Compile-time context shape for every domain error kind. */
 export type DomainErrorContextMap = {
   readonly "video-unavailable": Readonly<{ videoId?: string; input?: string; status?: string }>;
   readonly "unsupported-source": Readonly<{ videoId?: string; playlistId?: string }>;
@@ -39,6 +38,7 @@ export class DomainError<Kind extends DomainErrorKind = DomainErrorKind> extends
   constructor(
     kind: Kind,
     message: string,
+    // JUSTIFICATION: callers with empty/optional context omit the third argument; required contexts are enforced by DomainErrorContextMap[Kind].
     context: DomainErrorContextMap[Kind] = {} as DomainErrorContextMap[Kind],
   ) {
     super(message);

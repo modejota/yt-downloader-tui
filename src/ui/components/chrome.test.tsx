@@ -28,11 +28,13 @@ function fakeServices(): Services {
       return Promise.resolve([]);
     },
   } satisfies ExtractionService;
+
   const unusedPipeline = {
     convert() {
       throw new Error("not used in this test");
     },
   } satisfies MediaPipeline;
+
   const unusedQueue = {
     enqueue() {
       throw new Error("not used in this test");
@@ -53,7 +55,9 @@ function fakeServices(): Services {
       return () => {};
     },
   } satisfies DownloadQueue;
+
   const defaults: Defaults = { ...DEFAULT_SETTINGS, downloadFolder: "/tmp/downloads" };
+
   return {
     extraction: unusedExtraction,
     mediaPipeline: unusedPipeline,
@@ -66,7 +70,7 @@ function fakeServices(): Services {
 }
 
 const STUB_JOB: DownloadJob = {
-  // SAFETY: test fixture; the id brand only marks provenance and carries no runtime invariant.
+  // JUSTIFICATION: test fixture; DownloadJobId is an opaque nominal brand with no runtime invariant.
   id: "job-1" as DownloadJob["id"],
   video: {
     id: createVideoId("abc123"),
@@ -89,7 +93,7 @@ const STUB_JOB: DownloadJob = {
 };
 
 describe("app chrome", () => {
-  it("renders Settings with every setting visible on one screen", async () => {
+  it("GIVEN the Settings screen WHEN rendered inside AppFrame THEN displays all setting groups on one screen", async () => {
     const setup = await testRender(
       <AppFrame>
         <ServicesProvider services={fakeServices()}>
@@ -120,8 +124,9 @@ describe("app chrome", () => {
     }
   });
 
-  it("renders the persistent queue panel with a live job", async () => {
+  it("GIVEN an active download job WHEN rendering QueuePanel THEN shows the job title and progress", async () => {
     useQueueStore.setState({ snapshot: { jobs: [STUB_JOB] } });
+
     const setup = await testRender(
       <AppFrame>
         <QueuePanel position="bottom" />

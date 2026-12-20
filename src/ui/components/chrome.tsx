@@ -30,6 +30,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
 
 function BrandBand() {
   const { t } = useTranslation();
+
   const activeCount = useQueueStore(
     (state) => state.snapshot.jobs.filter((job) => isJobActive(job.state)).length,
   );
@@ -65,6 +66,7 @@ function BrandBand() {
 
 function StatusBar({ hints }: { readonly hints: readonly KeyHint[] | undefined }) {
   const { t } = useTranslation();
+
   const shown =
     hints ??
     ([
@@ -101,13 +103,16 @@ function StatusBar({ hints }: { readonly hints: readonly KeyHint[] | undefined }
 /** Claims the status bar for as long as the calling screen is mounted. */
 export function useScreenHints(hints: readonly KeyHint[]): void {
   const registerHints = useContext(HintContext);
+
   if (registerHints === undefined) {
     throw new Error("useScreenHints() called outside <AppFrame>.");
   }
+
   // `hints` is a fresh array every render; its serialized content is the stable effect key.
   const serialized = JSON.stringify(hints);
   useEffect(() => {
     registerHints(hints);
+
     return () => registerHints([]);
   }, [serialized, registerHints]);
 }
@@ -170,6 +175,7 @@ export function Spinner({ label }: { readonly label: string }) {
 
   useEffect(() => {
     const timer = setInterval(() => setFrame((current) => current + 1), 120);
+
     return () => clearInterval(timer);
   }, []);
 

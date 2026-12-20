@@ -84,18 +84,25 @@ export function Form({ rows }: { readonly rows: readonly FormRow[] }) {
 
     if (key.name === "up" || (key.name === "tab" && key.shift)) {
       move(-1);
+
       return;
     }
+
     if (key.name === "down" || key.name === "tab") {
       move(1);
+
       return;
     }
+
     if (key.name === "home") {
       setActiveId(interactiveRows[0]?.id);
+
       return;
     }
+
     if (key.name === "end") {
       setActiveId(interactiveRows.at(-1)?.id);
+
       return;
     }
 
@@ -103,6 +110,7 @@ export function Form({ rows }: { readonly rows: readonly FormRow[] }) {
       const index = active.choices.findIndex((choice) => choice.selected);
       const step = key.name === "left" ? -1 : 1;
       active.choices.at((index + step) % active.choices.length)?.select();
+
       return;
     }
 
@@ -187,6 +195,7 @@ function renderRow(
   }
 
   const primary = row.tone !== "normal";
+
   return (
     // The CTA lives in the value column: no duplicate label, no 16-char cap.
     <FieldRow key={row.id} focused={focused} label="">

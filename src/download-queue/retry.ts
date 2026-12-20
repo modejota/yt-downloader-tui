@@ -7,16 +7,20 @@ export const realDelay: Delay = (milliseconds, signal) =>
   new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason);
+
       return;
     }
+
     const onAbort = () => {
       clearTimeout(timer);
       reject(signal?.reason);
     };
+
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
       resolve();
     }, milliseconds);
+
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 
@@ -29,6 +33,10 @@ export type RetryOptions = {
   readonly onRetry?: (attempt: number, maxAttempts: number) => void;
 };
 
+function isDelay(value: Delay | RetryOptions): value is Delay {
+  return typeof value === "function";
+}
+
 /**
  * Runs `operation`, retrying transient DomainErrors (network, rate-limited) with exponential
  * backoff; anything else fails fast. Cancelling `signal` aborts any in-flight backoff immediately.
@@ -37,8 +45,10 @@ export async function withNetworkRetry<Result>(
   operation: () => Promise<Result>,
   optionsOrDelay: Delay | RetryOptions,
 ): Promise<Result> {
-  const { delay, signal, onRetry }: RetryOptions =
-    typeof optionsOrDelay === "function" ? { delay: optionsOrDelay } : optionsOrDelay;
+  const { delay, signal, onRetry }: RetryOptions = isDelay(optionsOrDelay)
+    ? { delay: optionsOrDelay }
+    : optionsOrDelay;
+
   const maxAttempts = RETRY_DELAYS_MS.length + 1;
 
   for (let index = 0; index < RETRY_DELAYS_MS.length; index += 1) {
@@ -47,8 +57,10 @@ export async function withNetworkRetry<Result>(
     } catch (cause) {
       if (signal?.aborted || !isRetryableError(cause)) throw cause;
     }
+
     onRetry?.(index + 2, maxAttempts);
     await delay(RETRY_DELAYS_MS[index]!, signal);
   }
+
   return operation();
 }

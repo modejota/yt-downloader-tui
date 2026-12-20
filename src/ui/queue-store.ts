@@ -21,14 +21,18 @@ export const useQueueStore = create<QueueStoreState>(() => ({
 export function connectQueueStore(queue: DownloadQueue): () => void {
   // Jobs reach a terminal state only once, so an unseen terminal job is one that just finished.
   const seenFinishedJobIds = new Set<DownloadJobId>();
+
   return queue.subscribe((snapshot) => {
     let justFinished: FinishedDownload | undefined;
+
     for (const job of snapshot.jobs) {
       const finished = toFinishedDownload(job);
+
       if (finished === undefined || seenFinishedJobIds.has(job.id)) continue;
       seenFinishedJobIds.add(job.id);
       justFinished = finished;
     }
+
     useQueueStore.setState((current) => ({
       snapshot,
       lastFinished: justFinished ?? current.lastFinished,
@@ -42,8 +46,10 @@ export function dismissLastFinished(): void {
 
 function toFinishedDownload(job: DownloadJob): FinishedDownload | undefined {
   if (job.state.status === "completed") return { outcome: "completed", title: job.video.title };
+
   if (job.state.status === "error") {
     return { outcome: "failed", title: job.video.title, message: job.state.message };
   }
+
   return undefined;
 }

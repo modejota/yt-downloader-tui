@@ -40,12 +40,14 @@ export function App() {
       await applyLanguage(defaults.language);
       const extraction = createYoutubeExtractionService();
       const mediaPipeline = createMediaPipeline();
+
       const downloadQueue = createDownloadQueue({
         extraction,
         mediaPipeline,
         maxConcurrentDownloads: defaults.maxConcurrentDownloads,
         initialJobs: unfinishedJobs,
       });
+
       connectQueueStore(downloadQueue);
       connectQueueHistory(downloadQueue);
       setServices({
@@ -96,6 +98,7 @@ export function App() {
 
 function StartingUp() {
   const { t } = useTranslation();
+
   return (
     <box
       style={{
@@ -141,13 +144,16 @@ function Shell() {
 
   useKeyboard((key) => {
     if (!key.ctrl) return;
+
     if (key.name === "q") setOverlay((current) => (current === "queue" ? "none" : "queue"));
+
     if (key.name === "s") setOverlay((current) => (current === "settings" ? "none" : "settings"));
   });
 
   if (overlay === "queue") {
     return <QueueDetailScreen onClose={() => setOverlay("none")} />;
   }
+
   if (overlay === "settings") {
     return <SettingsScreen onBack={() => setOverlay("none")} />;
   }
@@ -209,6 +215,7 @@ export function Flow() {
 
   if (flow.screen === "destination") {
     const { video, selection } = flow;
+
     return (
       <DestinationScreen
         video={video}

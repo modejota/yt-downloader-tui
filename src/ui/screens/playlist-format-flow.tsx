@@ -71,6 +71,7 @@ export function PlaylistFormatFlow({ videos, onConfirm, onBack }: Props) {
           ),
       },
     ];
+
     return (
       <Screen
         title={t("playlistFormat.title")}
@@ -112,10 +113,13 @@ export function PlaylistFormatFlow({ videos, onConfirm, onBack }: Props) {
       onConfirm={(_candidates, selection) => {
         const nowConfigured = [...configured, { video: current, selection }];
         const [next, ...rest] = waiting;
+
         if (next === undefined) {
           onConfirm(nowConfigured);
+
           return;
         }
+
         setStep({
           name: "individual-format",
           configured: nowConfigured,
@@ -124,10 +128,13 @@ export function PlaylistFormatFlow({ videos, onConfirm, onBack }: Props) {
       }}
       onBack={() => {
         const previous = configured.at(-1);
+
         if (previous === undefined) {
           setStep({ name: "mode-prompt" });
+
           return;
         }
+
         setStep({
           name: "individual-format",
           configured: configured.slice(0, -1),

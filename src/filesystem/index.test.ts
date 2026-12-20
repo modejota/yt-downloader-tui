@@ -29,7 +29,7 @@ describe("filesystem module", () => {
   });
 
   describe("defaultDownloadsFolder", () => {
-    it("returns a path under home directory", () => {
+    it("GIVEN any OS WHEN resolving defaultDownloadsFolder THEN returns a path under the home directory", () => {
       const result = defaultDownloadsFolder();
       expect(result).toContain(os.homedir());
       expect(result).toContain("Downloads");
@@ -37,7 +37,7 @@ describe("filesystem module", () => {
   });
 
   describe("sanitizeFilename", () => {
-    it("removes Windows-invalid characters", () => {
+    it("GIVEN Windows-invalid characters WHEN sanitizing filename THEN strips them", () => {
       expect(sanitizeFilename("video<name>.mp4")).toBe("videoname.mp4");
       expect(sanitizeFilename('file"name.mp4')).toBe("filename.mp4");
       expect(sanitizeFilename("file:name.mp4")).toBe("filename.mp4");
@@ -49,54 +49,54 @@ describe("filesystem module", () => {
       expect(sanitizeFilename("file>name.mp4")).toBe("filename.mp4");
     });
 
-    it("removes ASCII control characters", () => {
+    it("GIVEN ASCII control characters WHEN sanitizing filename THEN strips them", () => {
       expect(sanitizeFilename("file\x00name.mp4")).toBe("filename.mp4");
       expect(sanitizeFilename("file\x1fname.mp4")).toBe("filename.mp4");
     });
 
-    it("trims trailing dots", () => {
+    it("GIVEN trailing dots WHEN sanitizing filename THEN trims them", () => {
       expect(sanitizeFilename("filename...")).toBe("filename");
       expect(sanitizeFilename("filename.mp4...")).toBe("filename.mp4");
     });
 
-    it("trims trailing spaces", () => {
+    it("GIVEN trailing spaces WHEN sanitizing filename THEN trims them", () => {
       expect(sanitizeFilename("filename   ")).toBe("filename");
       expect(sanitizeFilename("filename.mp4   ")).toBe("filename.mp4");
     });
 
-    it("collapses repeated whitespace", () => {
+    it("GIVEN repeated whitespace WHEN sanitizing filename THEN collapses it to single spaces", () => {
       expect(sanitizeFilename("file    name.mp4")).toBe("file name.mp4");
       expect(sanitizeFilename("file\t\nname.mp4")).toBe("file name.mp4");
     });
 
-    it("caps to 150 characters", () => {
+    it("GIVEN an overly long name WHEN sanitizing filename THEN caps it to 150 characters", () => {
       const longName = "a".repeat(200) + ".mp4";
       const result = sanitizeFilename(longName);
       expect(result.length).toBeLessThanOrEqual(150);
     });
 
-    it("returns 'video' fallback for empty input", () => {
+    it("GIVEN empty or all-invalid input WHEN sanitizing filename THEN falls back to video", () => {
       expect(sanitizeFilename("")).toBe("video");
       expect(sanitizeFilename("   ")).toBe("video");
       expect(sanitizeFilename("...")).toBe("video");
       expect(sanitizeFilename("<>:|?*")).toBe("video");
     });
 
-    it("handles complex mixed cases", () => {
+    it("GIVEN mixed invalid characters and spacing WHEN sanitizing filename THEN normalizes cleanly", () => {
       const result = sanitizeFilename("  file<>name:test.mp4  ");
       expect(result).toBe("filenametest.mp4");
     });
   });
 
   describe("resolveDownloadDirectory", () => {
-    it("creates and returns the download folder when no playlist title", async () => {
+    it("GIVEN no playlist title WHEN resolving download directory THEN creates and returns the base folder", async () => {
       const result = await resolveDownloadDirectory(tempDir, undefined);
       expect(result).toBe(tempDir);
       const stat = await fs.stat(tempDir);
       expect(stat.isDirectory()).toBe(true);
     });
 
-    it("creates a sanitized playlist subfolder", async () => {
+    it("GIVEN a playlist title WHEN resolving download directory THEN creates a sanitized subfolder", async () => {
       const playlistTitle = "My <Playlist> Name: 2024";
       const result = await resolveDownloadDirectory(tempDir, playlistTitle);
       expect(result).toContain("My Playlist Name 2024");
@@ -104,13 +104,13 @@ describe("filesystem module", () => {
       expect(stat.isDirectory()).toBe(true);
     });
 
-    it("handles existing directory", async () => {
+    it("GIVEN an existing directory WHEN resolving download directory THEN succeeds without error", async () => {
       // Directory already exists from beforeEach
       const result = await resolveDownloadDirectory(tempDir, undefined);
       expect(result).toBe(tempDir);
     });
 
-    it("creates nested directories recursively", async () => {
+    it("GIVEN missing parent folders WHEN resolving download directory THEN creates them recursively", async () => {
       const nested = path.join(tempDir, "sub", "nested");
       const result = await resolveDownloadDirectory(nested, undefined);
       expect(result).toBe(nested);
@@ -120,18 +120,18 @@ describe("filesystem module", () => {
   });
 
   describe("resolveDestination", () => {
-    it("returns the base filename when no collision", async () => {
+    it("GIVEN no existing file WHEN resolving destination THEN returns the base filename", async () => {
       const result = await resolveDestination(tempDir, "video", "mp4");
       expect(result.directoryPath).toBe(tempDir);
       expect(result.fileName).toBe("video.mp4");
     });
 
-    it("sanitizes the base filename", async () => {
+    it("GIVEN unsafe characters in title WHEN resolving destination THEN sanitizes the filename", async () => {
       const result = await resolveDestination(tempDir, "my<video>name.txt", "mp4");
       expect(result.fileName).toBe("myvideoname.txt.mp4");
     });
 
-    it("uses numeric suffix when file exists", async () => {
+    it("GIVEN an existing file WHEN resolving destination THEN appends a numeric suffix", async () => {
       // Create first file
       const firstPath = path.join(tempDir, "video.mp4");
       await fs.writeFile(firstPath, "");
@@ -141,7 +141,7 @@ describe("filesystem module", () => {
       expect(result.fileName).toBe("video (2).mp4");
     });
 
-    it("increments numeric suffix for multiple collisions", async () => {
+    it("GIVEN multiple colliding files WHEN resolving destination THEN increments the numeric suffix", async () => {
       // Create first two files
       await fs.writeFile(path.join(tempDir, "video.mp4"), "");
       await fs.writeFile(path.join(tempDir, "video (2).mp4"), "");
@@ -151,7 +151,7 @@ describe("filesystem module", () => {
       expect(result.fileName).toBe("video (3).mp4");
     });
 
-    it("handles gaps in numeric sequence", async () => {
+    it("GIVEN gaps in numeric suffixes WHEN resolving destination THEN picks the first free number", async () => {
       // Create files with gap: video.mp4 and video (3).mp4
       await fs.writeFile(path.join(tempDir, "video.mp4"), "");
       await fs.writeFile(path.join(tempDir, "video (3).mp4"), "");
@@ -161,25 +161,25 @@ describe("filesystem module", () => {
       expect(result.fileName).toBe("video (2).mp4");
     });
 
-    it("returns correct directoryPath", async () => {
+    it("GIVEN a directory path WHEN resolving destination THEN preserves directoryPath", async () => {
       const result = await resolveDestination(tempDir, "test", "txt");
       expect(result.directoryPath).toBe(tempDir);
     });
   });
 
   describe("ensureWritable", () => {
-    it("creates directory if missing", async () => {
+    it("GIVEN a missing directory WHEN ensuring writable THEN creates it", async () => {
       const newDir = path.join(tempDir, "newdir");
       await ensureWritable(newDir);
       const stat = await fs.stat(newDir);
       expect(stat.isDirectory()).toBe(true);
     });
 
-    it("succeeds if directory already exists and is writable", async () => {
+    it("GIVEN an existing writable directory WHEN ensuring writable THEN succeeds", async () => {
       await expect(ensureWritable(tempDir)).resolves.toBeUndefined();
     });
 
-    it("rejects with a filesystem-permission error when the path is a file", async () => {
+    it("GIVEN a file path instead of a directory WHEN ensuring writable THEN rejects with filesystem-permission", async () => {
       const filePath = path.join(tempDir, "not-a-directory");
       await fs.writeFile(filePath, "");
 
@@ -189,7 +189,7 @@ describe("filesystem module", () => {
       });
     });
 
-    it("leaves no probe artifacts behind", async () => {
+    it("GIVEN a writable directory WHEN ensuring writable THEN leaves no probe file behind", async () => {
       const dir = path.join(tempDir, "probe");
       await ensureWritable(dir);
       const entries = await fs.readdir(dir);
@@ -198,12 +198,12 @@ describe("filesystem module", () => {
   });
 
   describe("checkDiskSpaceFor", () => {
-    it("succeeds when enough free space exists", async () => {
+    it("GIVEN enough free disk space WHEN checking disk space THEN resolves cleanly", async () => {
       // Ask for 1 byte - should always pass on any real system
       await expect(checkDiskSpaceFor(tempDir, 1)).resolves.toBeUndefined();
     });
 
-    it("throws a disk-space DomainError carrying the path when space is insufficient", async () => {
+    it("GIVEN insufficient free disk space WHEN checking disk space THEN throws disk-space DomainError", async () => {
       // Ask for an absurdly large amount (more than 1 exabyte)
       const result = checkDiskSpaceFor(tempDir, Number.MAX_SAFE_INTEGER);
 

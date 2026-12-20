@@ -8,12 +8,10 @@ import type { Destination } from "@/domain/queue";
 
 const MAX_COLLISION_SUFFIX = 10000;
 
-/** The user's platform downloads folder. */
 export function defaultDownloadsFolder(): string {
   return path.join(os.homedir(), "Downloads");
 }
 
-/** Produces a filename safe on Windows, Linux, and macOS. */
 export function sanitizeFilename(name: string): string {
   const sanitized = name
     .replace(/[<>:"|/?\\*]/g, "")
@@ -21,6 +19,7 @@ export function sanitizeFilename(name: string): string {
     .split("")
     .filter((char) => {
       const code = char.charCodeAt(0);
+
       return code > 0x08 && (code < 0x0e || code > 0x1f) && code !== 0x7f;
     })
     .join("")
@@ -35,15 +34,19 @@ export function sanitizeFilename(name: string): string {
 async function createDirectory(directoryPath: string): Promise<void> {
   try {
     await fs.mkdir(directoryPath, { recursive: true });
+
     return;
   } catch (cause) {
     // Bun on Windows leaks EEXIST from recursive mkdir for some existing system folders
     // (e.g. Downloads), so EEXIST is reconciled against a stat.
     const leakedExists = cause instanceof Error && "code" in cause && cause.code === "EEXIST";
+
     const existsAsDirectory =
       leakedExists && (await fs.stat(directoryPath).catch(() => undefined))?.isDirectory() === true;
+
     if (existsAsDirectory) return;
   }
+
   throw new DomainError("filesystem-permission", `Failed to create directory at ${directoryPath}`, {
     path: directoryPath,
   });
@@ -67,6 +70,7 @@ export async function resolveDownloadDirectory(
       : path.join(downloadFolder, sanitizeFilename(playlistTitle));
 
   await createDirectory(targetPath);
+
   return targetPath;
 }
 
@@ -74,7 +78,6 @@ export type DestinationResolution =
   | { readonly kind: "ready"; readonly destination: Destination }
   | { readonly kind: "skipped"; readonly destination: Destination };
 
-/** Resolves a destination filename according to the configured duplicate policy. */
 export async function resolveDestinationWithPolicy(
   directoryPath: string,
   baseFileName: string,
@@ -90,6 +93,7 @@ export async function resolveDestinationWithPolicy(
 
   if (policy === "skip") {
     const exists = await pathExists(path.join(directoryPath, base));
+
     return {
       kind: exists ? "skipped" : "ready",
       destination: { directoryPath, fileName: base },
@@ -102,7 +106,6 @@ export async function resolveDestinationWithPolicy(
   };
 }
 
-/** Resolves a destination filename, uniquified with numeric suffixes on collision. */
 export async function resolveDestination(
   directoryPath: string,
   baseFileName: string,
@@ -111,6 +114,7 @@ export async function resolveDestination(
   const sanitized = sanitizeFilename(baseFileName);
 
   let fileName = `${sanitized}.${extension}`;
+
   for (
     let counter = 2;
     counter <= MAX_COLLISION_SUFFIX && (await pathExists(path.join(directoryPath, fileName)));
@@ -122,7 +126,6 @@ export async function resolveDestination(
   return { directoryPath, fileName };
 }
 
-/** Ensures the directory exists and is actually writable. */
 export async function ensureWritable(directoryPath: string): Promise<void> {
   await createDirectory(directoryPath);
 
@@ -132,6 +135,7 @@ export async function ensureWritable(directoryPath: string): Promise<void> {
     directoryPath,
     `.yt-write-probe-${process.pid}-${Date.now().toString(36)}`,
   );
+
   try {
     const handle = await fs.open(probePath, "wx");
     await handle.close();
@@ -142,16 +146,17 @@ export async function ensureWritable(directoryPath: string): Promise<void> {
       { path: directoryPath },
     );
   }
+
   await fs.rm(probePath, { force: true }).catch(() => undefined);
 }
 
-/** Throws a "disk-space" DomainError when free space is below the estimate. */
 export async function checkDiskSpaceFor(
   directoryPath: string,
   estimatedBytes: number,
 ): Promise<void> {
   const stats = await fs.statfs(directoryPath);
   const freeBytes = stats.bavail * stats.bsize;
+
   if (freeBytes < estimatedBytes) {
     throw new DomainError("disk-space", `Insufficient disk space at ${directoryPath}`, {
       path: directoryPath,

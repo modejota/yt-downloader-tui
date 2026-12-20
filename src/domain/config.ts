@@ -1,14 +1,17 @@
 import type { AudioBitrate, AudioOutputFormat, AudioQualityMode } from "@/domain/media";
 
 export const QUEUE_PANEL_POSITIONS = ["bottom", "top", "left", "right"] as const;
+
 export type QueuePanelPosition = (typeof QUEUE_PANEL_POSITIONS)[number];
 
 /** `"system"` resolves to the OS locale at startup. */
 export const LANGUAGES = ["system", "en", "es"] as const;
+
 export type Language = (typeof LANGUAGES)[number];
 
 /** What to do when a destination filename already exists on disk. */
 export const DUPLICATE_POLICIES = ["rename", "overwrite", "skip"] as const;
+
 export type DuplicatePolicy = (typeof DUPLICATE_POLICIES)[number];
 
 /** Persisted user preferences that pre-fill every selector. */
@@ -28,6 +31,7 @@ export type Defaults = {
 };
 
 export const MAX_CONCURRENT_DOWNLOADS_HARD_CAP = 6;
+
 export const SEARCH_RESULTS_COUNT_HARD_CAP = 100;
 
 export const DEFAULT_SETTINGS: Defaults = {

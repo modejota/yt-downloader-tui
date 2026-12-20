@@ -41,11 +41,13 @@ export function createProgressChannel<T>(): ProgressChannel<T> {
           yield* queued.splice(0);
           continue;
         }
+
         if (end !== undefined) break;
         await new Promise<void>((resolve) => {
           wake = resolve;
         });
       }
+
       if (end.kind === "failed") throw end.cause;
     },
   };

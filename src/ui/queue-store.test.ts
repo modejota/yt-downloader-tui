@@ -6,10 +6,10 @@ import { connectQueueStore, dismissLastFinished, useQueueStore } from "@/ui/queu
 
 function job(title: string, state: DownloadJobState): DownloadJob {
   return {
-    // SAFETY: test fixture; the id brand only marks provenance and carries no runtime invariant.
+    // JUSTIFICATION: test fixture; DownloadJobId is an opaque nominal brand with no runtime invariant.
     id: title as DownloadJob["id"],
     video: {
-      // SAFETY: test fixture; the id brand only marks provenance and carries no runtime invariant.
+      // JUSTIFICATION: test fixture; VideoId is an opaque nominal brand with no runtime invariant.
       id: title as DownloadJob["video"]["id"],
       title,
       channelName: "Channel",
@@ -33,6 +33,7 @@ function job(title: string, state: DownloadJobState): DownloadJob {
 /** A queue whose snapshots the test publishes by hand. */
 function manualQueue() {
   let listener: ((snapshot: DownloadQueueSnapshot) => void) | undefined;
+
   return {
     queue: {
       enqueue() {
@@ -52,6 +53,7 @@ function manualQueue() {
       },
       subscribe(next) {
         listener = next;
+
         return () => {
           listener = undefined;
         };
@@ -69,7 +71,7 @@ describe("connectQueueStore", () => {
     useQueueStore.setState({ snapshot: { jobs: [] }, lastFinished: undefined });
   });
 
-  it("announces each download once, when it finishes, until dismissed", () => {
+  it("GIVEN a connected queue WHEN jobs finish THEN announces each finished download once until dismissed", () => {
     const { queue, publish } = manualQueue();
     disconnect = connectQueueStore(queue);
 

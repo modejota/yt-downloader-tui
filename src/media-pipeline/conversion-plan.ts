@@ -56,6 +56,7 @@ export function planAudioConversion(
 ): AudioConversionPlan {
   const codec = AUDIO_CODECS[selection.format];
   const outputFormat = OUTPUT_FORMATS[selection.format]();
+
   const trim =
     selection.trim === undefined
       ? undefined
@@ -67,6 +68,7 @@ export function planAudioConversion(
     (selection.bitrateKbps === "max" ||
       selection.bitrateKbps === Math.round(source.bitrateBps / 1000)) &&
     trim === undefined;
+
   if (canRemux) return { outputFormat, audio: { codec }, trim, mode: "remux" };
 
   const quality =

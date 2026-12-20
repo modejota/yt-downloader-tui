@@ -53,6 +53,7 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
   const { t } = useTranslation();
   const [formats, setFormats] = useState<Formats>({ kind: "loading" });
   const [trimError, setTrimError] = useState<string | undefined>(undefined);
+
   const [draft, setDraft] = useState<Draft>(() => ({
     audioFormat: defaults.defaultAudioFormat,
     // A custom persisted bitrate isn't offered here; start from the best quality instead.
@@ -84,6 +85,7 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
         }
       },
     );
+
     return () => controller.abort();
   }, [video.id, extraction, t]);
 
@@ -113,18 +115,24 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
 
   function buildSelection(): BuildResult {
     let trim: TrimRange | undefined;
+
     if (draft.trimEnabled) {
       const start = Number.parseInt(draft.trimStart.trim(), 10);
+
       if (Number.isNaN(start) || start < 0) {
         return { ok: false, message: t("formatSelection.trimStartNegative") };
       }
+
       const end = Number.parseInt(draft.trimEnd.trim(), 10);
+
       if (Number.isNaN(end)) {
         return { ok: false, message: t("formatSelection.trimInvalidNumber") };
       }
+
       if (end <= start) {
         return { ok: false, message: t("formatSelection.trimEndBeforeStart") };
       }
+
       trim = createTrimRange(start, end);
     }
 
@@ -147,14 +155,18 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
 
   function confirm(): void {
     const result = buildSelection();
+
     if (!result.ok) {
       setTrimError(result.message);
+
       return;
     }
+
     onConfirm(candidates, result.selection);
   }
 
   const tentative = buildSelection();
+
   const details = tentative.ok
     ? mediaDetails(video.title, tentative.selection, estimateBytes(candidates))
     : undefined;

@@ -23,6 +23,7 @@ import { Screen } from "@/ui/components/chrome";
 import { useServices } from "@/ui/services-context";
 
 const SEARCH_RESULT_PRESETS: readonly number[] = [5, 10, 15, 20, 30, 50];
+
 const PARALLEL_DOWNLOADS = Array.from(
   { length: MAX_CONCURRENT_DOWNLOADS_HARD_CAP },
   (_, index) => index + 1,
@@ -42,6 +43,7 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
 
   useKeyboard((key) => {
     if (key.name !== "escape") return;
+
     if (showLegalNotice) setShowLegalNotice(false);
     else onBack();
   });
@@ -66,10 +68,12 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
   async function handleUpdateAction(): Promise<void> {
     if (updateBusy) return;
     setUpdateBusy(true);
+
     try {
       if (availableUpdate !== undefined) {
         setUpdateMessage(t("updater.downloading", { latest: availableUpdate.latestVersion }));
         const result = await installUpdate(availableUpdate);
+
         if (result.ok) {
           setAvailableUpdate?.(undefined);
           setUpdateMessage(t("updater.installed", { latest: result.version }));
@@ -78,11 +82,13 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
         } else {
           setUpdateMessage(t("updater.failed", { message: result.message }));
         }
+
         return;
       }
 
       setUpdateMessage(t("updater.checking"));
       const check = await checkForUpdate();
+
       if (check.kind === "available") {
         setAvailableUpdate?.(check);
         setUpdateMessage(

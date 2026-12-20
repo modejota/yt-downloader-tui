@@ -14,6 +14,7 @@ const KEY_BY_KIND = {
 } as const satisfies Record<DomainErrorKind, TranslationKey>;
 
 export function toHumanMessage(error: DomainError): string {
+  // JUSTIFICATION: every DomainErrorContextMap value is a flat string-valued record compatible with i18next interpolation.
   return i18n.t(KEY_BY_KIND[error.kind], error.context as Record<string, string>);
 }
 

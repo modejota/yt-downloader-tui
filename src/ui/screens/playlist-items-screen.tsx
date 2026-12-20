@@ -30,9 +30,11 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
   const [items, setItems] = useState<readonly Video[]>([]);
   const [nextPageToken, setNextPageToken] = useState<string | undefined>(undefined);
   const [checked, setChecked] = useState<ReadonlySet<Video["id"]>>(new Set());
+
   const [status, setStatus] = useState<
     { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string }
   >({ kind: "loading" });
+
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
   const abortRef = useRef<AbortController | undefined>(undefined);
@@ -68,6 +70,7 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
 
   useEffect(() => {
     loadPage(undefined);
+
     return () => abortRef.current?.abort();
   }, [loadPage]);
 
@@ -78,6 +81,7 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
       </Screen>
     );
   }
+
   if (status.kind === "error") {
     return (
       <Screen title={playlist.title} hints={[]}>
@@ -121,15 +125,19 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
               description: formatPlaylistItemSummary(row.video),
             };
           }
+
           if (row.kind === "select-all") {
             return { name: t("playlistItems.selectAll"), description: "" };
           }
+
           if (row.kind === "select-none") {
             return { name: t("playlistItems.selectNone"), description: "" };
           }
+
           if (row.kind === "load-more") {
             return { name: t("playlistItems.loadMore"), description: "" };
           }
+
           return {
             name: t("playlistItems.continueWith", { count: checked.size }),
             description: "",
@@ -140,33 +148,48 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
         {...selectStyle}
         onSelect={(index) => {
           const row = rows[index];
+
           if (row === undefined) return;
+
           if (row.kind === "video") {
             setChecked((current) => {
               const next = new Set(current);
+
               if (next.has(row.video.id)) next.delete(row.video.id);
               else next.add(row.video.id);
+
               return next;
             });
+
             return;
           }
+
           if (row.kind === "select-all") {
             setChecked(new Set(items.map((video) => video.id)));
+
             return;
           }
+
           if (row.kind === "select-none") {
             setChecked(new Set());
+
             return;
           }
+
           if (row.kind === "load-more") {
             loadPage(nextPageToken);
+
             return;
           }
+
           const [first, ...rest] = items.filter((video) => checked.has(video.id));
+
           if (first === undefined) {
             setNotice(t("playlistItems.selectAtLeastOne"));
+
             return;
           }
+
           onConfirm([first, ...rest]);
         }}
       />

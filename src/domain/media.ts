@@ -1,16 +1,21 @@
 import type { Brand } from "@/domain/brand";
 
 export type VideoId = Brand<string, "VideoId">;
+
 export type PlaylistId = Brand<string, "PlaylistId">;
 
 /** YouTube ids are opaque tokens; the only invariant the brand carries is that one is present. */
 export function createVideoId(value: string): VideoId {
   if (value.length === 0) throw new RangeError("A video id cannot be empty.");
+
+  // JUSTIFICATION: the non-empty guard above establishes the VideoId brand invariant.
   return value as VideoId;
 }
 
 export function createPlaylistId(value: string): PlaylistId {
   if (value.length === 0) throw new RangeError("A playlist id cannot be empty.");
+
+  // JUSTIFICATION: the non-empty guard above establishes the PlaylistId brand invariant.
   return value as PlaylistId;
 }
 
@@ -31,7 +36,9 @@ export type Playlist = {
 };
 
 export type SourceContainer = "mp4" | "webm";
+
 export type SourceVideoCodec = "av1" | "h264" | "h265" | "vp9";
+
 export type SourceAudioCodec = "aac" | "opus";
 
 type BaseFormatCandidate = {
@@ -44,7 +51,6 @@ type BaseFormatCandidate = {
   readonly approximateSizeBytes: number | undefined;
 };
 
-/** A concrete downloadable audio-bearing stream YouTube offers for a Video. */
 export type FormatCandidate =
   | (BaseFormatCandidate & {
       readonly role: "progressive";
@@ -54,15 +60,23 @@ export type FormatCandidate =
   | (BaseFormatCandidate & { readonly role: "audio-only" });
 
 export const LOSSY_AUDIO_FORMATS = ["mp3", "aac", "opus"] as const;
+
 export const LOSSLESS_AUDIO_FORMATS = ["flac", "wav"] as const;
+
 export const AUDIO_FORMATS = [...LOSSY_AUDIO_FORMATS, ...LOSSLESS_AUDIO_FORMATS] as const;
+
 export const AUDIO_QUALITY_MODES = ["cbr", "vbr"] as const;
+
 export const AUDIO_BITRATES: readonly AudioBitrate[] = ["max", 320, 256, 192, 128, 96];
 
 export type LossyAudioFormat = (typeof LOSSY_AUDIO_FORMATS)[number];
+
 export type LosslessAudioFormat = (typeof LOSSLESS_AUDIO_FORMATS)[number];
+
 export type AudioOutputFormat = (typeof AUDIO_FORMATS)[number];
+
 export type AudioQualityMode = (typeof AUDIO_QUALITY_MODES)[number];
+
 export type AudioBitrate = number | "max";
 
 export const AUDIO_EXTENSIONS = {
@@ -74,7 +88,7 @@ export const AUDIO_EXTENSIONS = {
 } as const satisfies Record<AudioOutputFormat, string>;
 
 export function isLossyAudioFormat(format: AudioOutputFormat): format is LossyAudioFormat {
-  return (LOSSY_AUDIO_FORMATS as readonly string[]).includes(format);
+  return LOSSY_AUDIO_FORMATS.some((candidate) => candidate === format);
 }
 
 export function outputExtension(selection: Pick<MediaSelection, "format">): string {
@@ -86,12 +100,13 @@ export type TrimRange = {
   readonly endSeconds: number;
 };
 
-/** Guards the only real invariant of a trim range: a positive, non-empty interval. */
 export function createTrimRange(startSeconds: number, endSeconds: number): TrimRange {
   if (startSeconds < 0) throw new RangeError("The trim start cannot be negative.");
+
   if (endSeconds <= startSeconds) {
     throw new RangeError("The trim end must be greater than the start.");
   }
+
   return { startSeconds, endSeconds };
 }
 
@@ -109,5 +124,4 @@ export type LosslessAudioSelection = {
   readonly trim: TrimRange | undefined;
 };
 
-/** Discriminated by `format` so lossless outputs cannot carry a lossy bitrate or mode. */
 export type MediaSelection = LossyAudioSelection | LosslessAudioSelection;

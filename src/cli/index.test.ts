@@ -3,18 +3,18 @@ import { describe, expect, it } from "bun:test";
 import { parseCliArgs } from "@/cli/index";
 
 describe("parseCliArgs", () => {
-  it("launches TUI when no arguments are given", () => {
+  it("GIVEN no CLI arguments WHEN parsing args THEN launches the interactive TUI", () => {
     expect(parseCliArgs([])).toEqual({ kind: "tui" });
   });
 
-  it("handles --version and --help flags", () => {
+  it("GIVEN --version or --help WHEN parsing args THEN returns version or help command", () => {
     expect(parseCliArgs(["--version"])).toEqual({ kind: "version" });
     expect(parseCliArgs(["-v"])).toEqual({ kind: "version" });
     expect(parseCliArgs(["--help"])).toEqual({ kind: "help" });
     expect(parseCliArgs(["-h"])).toEqual({ kind: "help" });
   });
 
-  it("parses a headless quick-download invocation with options", () => {
+  it("GIVEN a URL and options WHEN parsing args THEN returns a headless download command", () => {
     expect(
       parseCliArgs([
         "https://youtu.be/abc123",
@@ -40,7 +40,7 @@ describe("parseCliArgs", () => {
     });
   });
 
-  it("rejects invalid format or bitrate values", () => {
+  it("GIVEN invalid format, bitrate, or missing URL WHEN parsing args THEN returns an error", () => {
     expect(parseCliArgs(["https://youtu.be/abc", "--format", "ogg"]).kind).toBe("error");
     expect(parseCliArgs(["https://youtu.be/abc", "--bitrate", "0"]).kind).toBe("error");
     expect(parseCliArgs(["--format", "mp3"]).kind).toBe("error");

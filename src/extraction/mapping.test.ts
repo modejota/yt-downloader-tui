@@ -12,61 +12,61 @@ import {
 import { createPlaylistId, createVideoId } from "@/domain/media";
 
 describe("parseYoutubeSourceUrl", () => {
-  it("recognizes a watch URL as a video", () => {
+  it("GIVEN a watch URL WHEN parsing THEN recognizes it as a video", () => {
     expect(parseYoutubeSourceUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual({
       kind: "video",
       videoId: createVideoId("dQw4w9WgXcQ"),
     });
   });
 
-  it("recognizes a youtu.be short link as a video", () => {
+  it("GIVEN a youtu.be short link WHEN parsing THEN recognizes it as a video", () => {
     expect(parseYoutubeSourceUrl("https://youtu.be/dQw4w9WgXcQ")).toEqual({
       kind: "video",
       videoId: createVideoId("dQw4w9WgXcQ"),
     });
   });
 
-  it("recognizes a shorts URL as a video", () => {
+  it("GIVEN a shorts URL WHEN parsing THEN recognizes it as a video", () => {
     expect(parseYoutubeSourceUrl("https://www.youtube.com/shorts/abc123")).toEqual({
       kind: "video",
       videoId: createVideoId("abc123"),
     });
   });
 
-  it("recognizes a playlist URL as a playlist", () => {
+  it("GIVEN a playlist URL WHEN parsing THEN recognizes it as a playlist", () => {
     expect(parseYoutubeSourceUrl("https://www.youtube.com/playlist?list=PLabc123")).toEqual({
       kind: "playlist",
       playlistId: createPlaylistId("PLabc123"),
     });
   });
 
-  it("treats a watch URL carrying a list= param as a playlist", () => {
+  it("GIVEN a watch URL with a list param WHEN parsing THEN treats it as a playlist", () => {
     expect(
       parseYoutubeSourceUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123"),
     ).toEqual({ kind: "playlist", playlistId: createPlaylistId("PLabc123") });
   });
 
-  it("returns undefined for a non-YouTube URL", () => {
+  it("GIVEN a non-YouTube URL WHEN parsing THEN returns undefined", () => {
     expect(parseYoutubeSourceUrl("https://example.com/watch?v=dQw4w9WgXcQ")).toBeUndefined();
   });
 
-  it("returns undefined for free text (search query)", () => {
+  it("GIVEN free-text search input WHEN parsing THEN returns undefined", () => {
     expect(parseYoutubeSourceUrl("lofi hip hop mix")).toBeUndefined();
   });
 });
 
 describe("isMixPlaylistId", () => {
-  it("flags RD-prefixed ids as Mix/Radio playlists", () => {
+  it("GIVEN an RD-prefixed playlist id WHEN checking mix status THEN returns true", () => {
     expect(isMixPlaylistId(createPlaylistId("RDdQw4w9WgXcQ"))).toBe(true);
   });
 
-  it("does not flag a regular playlist id", () => {
+  it("GIVEN a regular playlist id WHEN checking mix status THEN returns false", () => {
     expect(isMixPlaylistId(createPlaylistId("PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"))).toBe(false);
   });
 });
 
 describe("mapBasicVideoInfo", () => {
-  it("maps a full InnerTube basic_info payload", () => {
+  it("GIVEN a full InnerTube basic_info payload WHEN mapping THEN returns complete Video fields", () => {
     // Trimmed shape observed from Innertube#getInfo("dQw4w9WgXcQ").basic_info.
     const raw = {
       title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
@@ -90,7 +90,7 @@ describe("mapBasicVideoInfo", () => {
     });
   });
 
-  it("falls back safely when optional fields are missing", () => {
+  it("GIVEN missing optional fields in basic_info WHEN mapping THEN falls back safely", () => {
     const raw = { channel: null };
 
     const video = mapBasicVideoInfo(raw, createVideoId("abc"));
@@ -108,7 +108,7 @@ describe("mapBasicVideoInfo", () => {
 });
 
 describe("mapSearchResult", () => {
-  it("maps a search result of type Video", () => {
+  it("GIVEN a Video search result WHEN mapping THEN returns a Video object", () => {
     // Trimmed shape observed from Innertube#search(...).results[i].
     const raw = {
       type: "Video",
@@ -131,7 +131,7 @@ describe("mapSearchResult", () => {
     });
   });
 
-  it("ignores non-video search results (channels, shelves, ...)", () => {
+  it("GIVEN a non-video search result WHEN mapping THEN returns undefined", () => {
     const raw = {
       type: "Channel",
       video_id: "irrelevant",
@@ -145,7 +145,7 @@ describe("mapSearchResult", () => {
 });
 
 describe("mapPlaylistInfo", () => {
-  it("parses the video count out of the formatted total_items text", () => {
+  it("GIVEN formatted total_items text WHEN mapping playlist info THEN parses the video count", () => {
     const playlist = mapPlaylistInfo(
       { title: "Uploads from Rick Astley", total_items: "436 videos" },
       createPlaylistId("UUuAXFkgsw1L7xaCfnd5JJOw"),
@@ -160,7 +160,7 @@ describe("mapPlaylistInfo", () => {
 });
 
 describe("mapPlaylistItem", () => {
-  it("maps a LockupView playlist item (current default renderer)", () => {
+  it("GIVEN a LockupView playlist item WHEN mapping THEN extracts video details", () => {
     // Trimmed shape observed from Innertube#getPlaylist(...).items[i].
     const raw = {
       content_id: "JjI4o2w6D5A",
@@ -191,7 +191,7 @@ describe("mapPlaylistItem", () => {
     });
   });
 
-  it("maps a PlaylistVideo item (classic renderer)", () => {
+  it("GIVEN a PlaylistVideo item WHEN mapping THEN extracts video details", () => {
     const raw = {
       id: "6Ov-5W2nb28",
       title: { toString: () => "Some Video" },
@@ -210,7 +210,7 @@ describe("mapPlaylistItem", () => {
     });
   });
 
-  it("ignores non-video LockupView items (e.g. nested playlists)", () => {
+  it("GIVEN a non-video LockupView item WHEN mapping THEN returns undefined", () => {
     const raw = {
       content_id: "PLsomething",
       content_type: "PLAYLIST",
@@ -223,7 +223,7 @@ describe("mapPlaylistItem", () => {
 });
 
 describe("mapFormat", () => {
-  it("maps a progressive mp4/h264+aac format", () => {
+  it("GIVEN a progressive mp4/h264+aac format WHEN mapping THEN returns a progressive candidate", () => {
     // Trimmed shape observed from streaming_data.formats[0] (itag 18-style).
     const raw = {
       itag: 18,
@@ -248,7 +248,7 @@ describe("mapFormat", () => {
     });
   });
 
-  it("drops video-only formats: the app only produces audio", () => {
+  it("GIVEN a video-only format WHEN mapping THEN returns undefined", () => {
     // Trimmed shape observed from streaming_data.adaptive_formats (2160p vp9).
     const raw = {
       itag: 337,
@@ -263,7 +263,7 @@ describe("mapFormat", () => {
     expect(mapFormat(raw, "https://example.com/video-only")).toBeUndefined();
   });
 
-  it("maps an adaptive audio-only mp4/aac format", () => {
+  it("GIVEN an adaptive audio-only mp4/aac format WHEN mapping THEN returns an audio-only candidate", () => {
     // Trimmed shape observed from streaming_data.adaptive_formats (itag 140-style).
     const raw = {
       itag: 140,
@@ -285,7 +285,7 @@ describe("mapFormat", () => {
     });
   });
 
-  it("discards a format with no deciphered URL", () => {
+  it("GIVEN a format with an empty URL WHEN mapping THEN returns undefined", () => {
     const raw = {
       itag: 18,
       mime_type: 'video/mp4; codecs="avc1.42001E, mp4a.40.2"',
@@ -299,7 +299,7 @@ describe("mapFormat", () => {
     expect(mapFormat(raw, "")).toBeUndefined();
   });
 
-  it("discards a format with an unrecognized container", () => {
+  it("GIVEN a format with an unrecognized container WHEN mapping THEN returns undefined", () => {
     const raw = {
       itag: 1,
       mime_type: "video/3gpp; codecs=mp4v.20.3",

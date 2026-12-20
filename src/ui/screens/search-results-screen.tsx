@@ -26,19 +26,23 @@ export function SearchResultsScreen({ query, results, nextPageToken, onPick, onB
   const [items, setItems] = useState<readonly Video[]>(() => results);
   const [token, setToken] = useState<string | undefined>(nextPageToken);
   const [cursor, setCursor] = useState(0);
+
   const [moreStatus, setMoreStatus] = useState<
     { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string }
   >({ kind: "idle" });
+
   const { width, height } = useTerminalDimensions();
 
   // The trailing "load more" row exists while YouTube has another page.
   const rowCount = items.length + (token === undefined ? 0 : 1);
 
   const visibleRows = Math.max(4, height - 8);
+
   const windowStart = Math.max(
     0,
     Math.min(cursor - Math.floor(visibleRows / 2), rowCount - visibleRows),
   );
+
   const visibleItems = items.slice(windowStart, windowStart + visibleRows);
   const loadMoreRowVisible = rowCount > items.length && windowStart + visibleRows > items.length;
 
@@ -46,10 +50,12 @@ export function SearchResultsScreen({ query, results, nextPageToken, onPick, onB
     if (moreStatus.kind === "loading" || token === undefined) return;
     setMoreStatus({ kind: "loading" });
     const signal = new AbortController().signal;
+
     try {
       const page = await extraction.search(query, defaults.searchResultsCount, token, signal);
       setItems((current) => {
         const knownIds = new Set(current.map((video) => video.id));
+
         return [...current, ...page.results.filter((video) => !knownIds.has(video.id))];
       });
       setToken(page.nextPageToken);
@@ -63,18 +69,25 @@ export function SearchResultsScreen({ query, results, nextPageToken, onPick, onB
   useKeyboard((key) => {
     if (key.name === "escape") {
       onBack();
+
       return;
     }
+
     if (key.name === "up") {
       setCursor((cursor + rowCount - 1) % rowCount);
+
       return;
     }
+
     if (key.name === "down") {
       setCursor((cursor + 1) % rowCount);
+
       return;
     }
+
     if (key.name !== "return") return;
     const video = items[cursor];
+
     if (video === undefined) void loadMore();
     else onPick(video);
   });

@@ -30,19 +30,19 @@ function audioOnly(bitrateBps: number): FormatCandidate {
 }
 
 describe("selectConversionSource", () => {
-  it("picks the highest-bitrate audio stream", () => {
+  it("GIVEN audio-only and progressive streams WHEN selecting a source THEN picks the highest-bitrate audio-only stream", () => {
     const candidates = [audioOnly(64_000), audioOnly(160_000), progressive(720, 900)];
     const result = selectConversionSource(candidates);
     expect(result).toEqual(audioOnly(160_000));
   });
 
-  it("falls back to the best progressive stream when no audio-only stream exists", () => {
+  it("GIVEN only progressive streams WHEN selecting a source THEN falls back to the highest-bitrate progressive stream", () => {
     const candidates = [progressive(360, 900), progressive(720, 1400)];
     const result = selectConversionSource(candidates);
     expect(result).toEqual(progressive(720, 1400));
   });
 
-  it("finds nothing when no stream carries audio", () => {
+  it("GIVEN no streams WHEN selecting a source THEN returns undefined", () => {
     expect(selectConversionSource([])).toBeUndefined();
   });
 });

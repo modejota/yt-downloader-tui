@@ -15,6 +15,7 @@ function buildSyntheticWav(): Uint8Array {
   const dataSize = numSamples * 2;
   const buffer = new ArrayBuffer(44 + dataSize);
   const view = new DataView(buffer);
+
   const writeString = (offset: number, text: string) => {
     for (let index = 0; index < text.length; index++)
       view.setUint8(offset + index, text.charCodeAt(index));
@@ -56,9 +57,11 @@ function serveInChunks(bytes: Uint8Array) {
           for (let offset = 0; offset < bytes.length; offset += chunkSize) {
             controller.enqueue(bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
           }
+
           controller.close();
         },
       });
+
       return new Response(stream, {
         headers: { "content-length": String(bytes.length) },
       });
@@ -80,9 +83,11 @@ function serveOnce(bytes: Uint8Array, contentType: string) {
           controller.close();
         },
       });
+
       return new Response(stream, { headers: { "content-type": contentType } });
     },
   });
+
   return { url: `http://localhost:${server.port}/asset`, stop: () => server.stop(true) };
 }
 
@@ -111,10 +116,13 @@ async function convertToMp3(
     destinationPath,
     metadata,
   };
+
   const events: ConversionProgress[] = [];
+
   for await (const event of createMediaPipeline().convert(spec, new AbortController().signal)) {
     events.push(event);
   }
+
   return events;
 }
 
@@ -129,7 +137,7 @@ describe("media-pipeline module", () => {
     await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
   });
 
-  it("transcodes a combined audio source to MP3 and writes a valid output file", async () => {
+  it("GIVEN a streamed WAV source WHEN transcoding to MP3 THEN writes a valid MP3 with monotonic progress", async () => {
     const source = serveInChunks(buildSyntheticWav());
     const destinationPath = path.join(tempDir, "output.mp3");
 
@@ -146,6 +154,7 @@ describe("media-pipeline module", () => {
     // Progress must never move backwards or revert from converting back to downloading.
     let sawConverting = false;
     let lastRatio = 0;
+
     for (const event of events) {
       if (event.stage === "converting") {
         sawConverting = true;
@@ -155,6 +164,7 @@ describe("media-pipeline module", () => {
         expect(sawConverting).toBe(false);
       }
     }
+
     expect(events.at(-1)).toEqual({ stage: "done", outputPath: destinationPath });
 
     const outputStats = await fs.stat(destinationPath);
@@ -164,6 +174,7 @@ describe("media-pipeline module", () => {
       source: new FilePathSource(destinationPath),
       formats: ALL_FORMATS,
     });
+
     const audioTracks = await verifyInput.getAudioTracks();
     expect(audioTracks.length).toBe(1);
     const codec = await audioTracks[0]?.getCodec();
@@ -171,7 +182,7 @@ describe("media-pipeline module", () => {
     verifyInput.dispose();
   }, 30000);
 
-  it("embeds title/artist tags and cover art into the produced MP3, reporting a tagging stage", async () => {
+  it("GIVEN metadata with cover art WHEN transcoding to MP3 THEN embeds tags and reports tagging stage", async () => {
     const source = serveInChunks(buildSyntheticWav());
     const thumbnail = serveOnce(new Uint8Array([1, 2, 3, 4, 5]), "image/jpeg");
     const destinationPath = path.join(tempDir, "output.mp3");
@@ -192,6 +203,7 @@ describe("media-pipeline module", () => {
       source: new FilePathSource(destinationPath),
       formats: ALL_FORMATS,
     });
+
     const tags = await verifyInput.getMetadataTags();
     expect(tags.title).toBe("Test Title");
     expect(tags.artist).toBe("Test Channel");
@@ -201,7 +213,7 @@ describe("media-pipeline module", () => {
     verifyInput.dispose();
   }, 30000);
 
-  it("normalizes quiet audio when normalizeAudio is enabled", async () => {
+  it("GIVEN normalizeAudio enabled WHEN transcoding THEN produces a valid normalized MP3", async () => {
     const source = serveInChunks(buildSyntheticWav());
     const destinationPath = path.join(tempDir, "normalized.mp3");
 
@@ -227,6 +239,7 @@ describe("media-pipeline module", () => {
     };
 
     const events: ConversionProgress[] = [];
+
     try {
       for await (const event of createMediaPipeline().convert(spec, new AbortController().signal)) {
         events.push(event);

@@ -58,14 +58,15 @@ export function defaultsSchema(downloadFolderFallback: string) {
   }) satisfies v.GenericSchema<unknown, Defaults>;
 }
 
-/** OS-appropriate config file path for yt-downloader-tui. */
 export function configFilePath(): string {
   if (process.platform === "win32") {
     const appData = process.env["APPDATA"] ?? path.join(os.homedir(), "AppData", "Roaming");
+
     return path.join(appData, "yt-downloader-tui", "config.json");
   }
 
   const xdgConfigHome = process.env["XDG_CONFIG_HOME"] ?? path.join(os.homedir(), ".config");
+
   return path.join(xdgConfigHome, "yt-downloader-tui", "config.json");
 }
 
@@ -74,6 +75,7 @@ export async function loadDefaults(configPath: string = configFilePath()): Promi
 
   try {
     const text = await fs.readFile(configPath, "utf-8");
+
     return v.parse(schema, JSON.parse(text));
   } catch {
     return v.parse(schema, {});
@@ -90,5 +92,6 @@ export async function saveDefaults(
 
   await fs.mkdir(path.dirname(configPath), { recursive: true });
   await fs.writeFile(configPath, JSON.stringify(validated, null, 2));
+
   return validated;
 }

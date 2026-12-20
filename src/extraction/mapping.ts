@@ -22,16 +22,20 @@ export function parseYoutubeSourceUrl(input: string): ParsedSource | undefined {
   const url = new URL(input);
 
   const host = url.hostname.replace(/^(www|m)\./u, "");
+
   if (!YOUTUBE_HOSTS.has(host)) return undefined;
 
   const listId = url.searchParams.get("list");
+
   if (listId) return { kind: "playlist", playlistId: createPlaylistId(listId) };
 
   const videoId =
     host === "youtu.be"
       ? url.pathname.slice(1)
       : (/^\/shorts\/([^/]+)/u.exec(url.pathname)?.[1] ?? url.searchParams.get("v"));
+
   if (!videoId) return undefined;
+
   return { kind: "video", videoId: createVideoId(videoId) };
 }
 
@@ -43,6 +47,7 @@ export function isMixPlaylistId(playlistId: PlaylistId): boolean {
 /** Reads a formatted count such as "56,620,171 views" or "436 videos". */
 function parseCountLabel(text: string): number {
   const digitsOnly = text.replace(/\D+/gu, "");
+
   return digitsOnly.length === 0 ? 0 : Number.parseInt(digitsOnly, 10);
 }
 
@@ -167,6 +172,7 @@ export function mapPlaylistItem(raw: RawPlaylistItem): Video | undefined {
 
   const channelName =
     raw.metadata.metadata?.metadata_rows[0]?.metadata_parts?.[0]?.text?.toString() ?? "";
+
   const durationLabel = findDurationLabel(raw.content_image);
 
   return {
@@ -192,21 +198,29 @@ export type RawFormat = {
 
 function containerFromMimeType(mimeType: string): SourceContainer | undefined {
   if (mimeType.startsWith("video/mp4") || mimeType.startsWith("audio/mp4")) return "mp4";
+
   if (mimeType.startsWith("video/webm") || mimeType.startsWith("audio/webm")) return "webm";
+
   return undefined;
 }
 
 function videoCodecFromMimeType(mimeType: string): SourceVideoCodec | undefined {
   if (mimeType.includes("avc1")) return "h264";
+
   if (mimeType.includes("av01")) return "av1";
+
   if (mimeType.includes("vp9") || mimeType.includes("vp09")) return "vp9";
+
   if (mimeType.includes("hev1") || mimeType.includes("hvc1")) return "h265";
+
   return undefined;
 }
 
 function audioCodecFromMimeType(mimeType: string): SourceAudioCodec | undefined {
   if (mimeType.includes("mp4a")) return "aac";
+
   if (mimeType.includes("opus")) return "opus";
+
   return undefined;
 }
 
@@ -214,6 +228,7 @@ function audioCodecFromMimeType(mimeType: string): SourceAudioCodec | undefined 
 export function mapFormat(raw: RawFormat, url: string): FormatCandidate | undefined {
   const container = containerFromMimeType(raw.mime_type);
   const audioCodec = audioCodecFromMimeType(raw.mime_type);
+
   if (url.length === 0 || container === undefined || !raw.has_audio || audioCodec === undefined) {
     return undefined;
   }
@@ -226,9 +241,12 @@ export function mapFormat(raw: RawFormat, url: string): FormatCandidate | undefi
     bitrateBps: raw.bitrate,
     approximateSizeBytes: raw.content_length,
   };
+
   if (!raw.has_video) return { role: "audio-only", ...common };
 
   const videoCodec = videoCodecFromMimeType(raw.mime_type);
+
   if (videoCodec === undefined || raw.height === undefined) return undefined;
+
   return { role: "progressive", ...common, videoCodec, heightPixels: raw.height };
 }

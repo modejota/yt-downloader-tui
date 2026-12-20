@@ -9,6 +9,7 @@ import { Screen } from "@/ui/components/chrome";
 import { useServices } from "@/ui/services-context";
 
 const MAX_VISIBLE_JOBS = 8;
+
 const LIST_HEIGHT_CAP = 17;
 
 function countBy(
@@ -20,8 +21,11 @@ function countBy(
 
 function jobPrefix(state: DownloadJobState): string {
   if (state.status === "completed") return `${glyphs.check} `;
+
   if (state.status === "error") return `${glyphs.cross} `;
+
   if (state.status === "cancelled") return "- ";
+
   return "";
 }
 
@@ -33,14 +37,18 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
   useKeyboard((key) => {
     if (key.name === "escape") {
       onClose();
+
       return;
     }
+
     if (key.name === "r" && !key.ctrl) {
       for (const job of jobs) {
         if (isJobRetryable(job.state)) downloadQueue.retry(job.id);
       }
+
       return;
     }
+
     if (key.name === "c" && !key.ctrl) {
       downloadQueue.clearFinished();
     }
@@ -50,6 +58,7 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
   const pendingCount = countBy(jobs, (state) => state.status === "pending");
   const completedCount = countBy(jobs, (state) => state.status === "completed");
   const failedCount = countBy(jobs, (state) => state.status === "error");
+
   const summary = [
     activeCount > 0 ? t("queueDetail.active", { count: activeCount }) : undefined,
     pendingCount > 0 ? t("queueDetail.pending", { count: pendingCount }) : undefined,
@@ -88,7 +97,9 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
           {...selectStyle}
           onSelect={(index) => {
             const job = visibleJobs[index];
+
             if (job === undefined) return;
+
             if (isJobCancelable(job.state)) downloadQueue.cancel(job.id);
             else if (isJobRetryable(job.state)) downloadQueue.retry(job.id);
           }}

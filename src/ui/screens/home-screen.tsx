@@ -39,6 +39,7 @@ export function HomeScreen({
 
   async function handleSubmit(input: string): Promise<void> {
     const trimmed = input.trim();
+
     if (trimmed.length === 0) return;
 
     setStatus({ kind: "busy" });
@@ -48,19 +49,26 @@ export function HomeScreen({
     try {
       if (parseYoutubeSourceUrl(trimmed) !== undefined) {
         const resolved = await extraction.resolveSource(trimmed, signal);
+
         if (resolved.kind === "playlist") {
           onPlaylistResolved(resolved.playlist);
+
           return;
         }
+
         onVideoResolved(resolved.video);
+
         return;
       }
 
       const page = await extraction.search(trimmed, defaults.searchResultsCount, undefined, signal);
+
       if (page.results.length === 0) {
         setStatus({ kind: "error", message: t("home.noResults") });
+
         return;
       }
+
       onSearchResults(trimmed, page.results, page.nextPageToken);
     } catch (cause) {
       setStatus({ kind: "error", message: failureMessage(cause, t("home.genericError")) });
@@ -122,6 +130,7 @@ export function HomeScreen({
 
 function FinishedNotice({ finished }: { readonly finished: FinishedDownload }) {
   const { t } = useTranslation();
+
   if (finished.outcome === "completed") {
     return (
       <text>
@@ -130,6 +139,7 @@ function FinishedNotice({ finished }: { readonly finished: FinishedDownload }) {
       </text>
     );
   }
+
   return (
     <text>
       <span fg={palette.red}>{glyphs.cross} </span>

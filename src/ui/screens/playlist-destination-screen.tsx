@@ -27,26 +27,31 @@ export function PlaylistDestinationScreen({ playlist, pairs, onDone, onBack }: P
     await ensureWritable(directoryPath);
 
     const indexWidth = Math.max(2, String(pairs.length).length);
+
     const resolved = await Promise.all(
       pairs.map(async (pair, index) => {
         const baseName = `${String(index + 1).padStart(indexWidth, "0")} - ${pair.video.title}`;
+
         const resolution = await resolveDestinationWithPolicy(
           directoryPath,
           baseName,
           outputExtension(pair.selection),
           defaults.duplicatePolicy,
         );
+
         return { pair, resolution };
       }),
     );
 
     let enqueued = 0;
     let skipped = 0;
+
     for (const { pair, resolution } of resolved) {
       if (resolution.kind === "skipped") {
         skipped += 1;
         continue;
       }
+
       downloadQueue.enqueue({
         video: pair.video,
         selection: pair.selection,

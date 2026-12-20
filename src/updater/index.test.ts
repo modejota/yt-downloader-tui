@@ -9,7 +9,7 @@ import {
 } from "@/updater/index";
 
 describe("updater helpers", () => {
-  it("parses and compares semver strings with or without leading v", () => {
+  it("GIVEN semver strings WHEN parsing and comparing THEN orders versions with or without leading v", () => {
     expect(parseSemver("v1.2.3")).toEqual([1, 2, 3]);
     expect(parseSemver("1.2.3")).toEqual([1, 2, 3]);
     expect(parseSemver("invalid")).toBeUndefined();
@@ -20,7 +20,7 @@ describe("updater helpers", () => {
     expect(compareSemver("1.0.0", "1.0.1")).toBeLessThan(0);
   });
 
-  it("maps supported platforms to GitHub Release asset filenames", () => {
+  it("GIVEN platform and architecture WHEN resolving asset name THEN maps to the expected release filename", () => {
     expect(targetAssetName("1.2.0", "win32", "x64")).toBe(
       "yt-downloader-tui-v1.2.0-windows-x64.exe",
     );
@@ -33,20 +33,23 @@ describe("updater helpers", () => {
     expect(targetAssetName("1.2.0", "freebsd", "x64")).toBeUndefined();
   });
 
-  it("parses SHA256SUMS.txt lines", () => {
+  it("GIVEN SHA256SUMS.txt content WHEN parsing THEN extracts valid filename-to-hash pairs", () => {
     const hash = "a".repeat(64);
+
     const sums = parseSha256Sums(
       `${hash}  ./yt-downloader-tui-v1.2.0-windows-x64.exe\nnot-a-valid-line\n`,
     );
+
     expect(sums.get("yt-downloader-tui-v1.2.0-windows-x64.exe")).toBe(hash);
     expect(sums.size).toBe(1);
   });
 
-  it("detects an available update from the GitHub Releases API", async () => {
+  it("GIVEN a newer GitHub release WHEN checking for updates THEN returns an available update", async () => {
     const expectedAsset = targetAssetName("2.0.0");
+
     if (expectedAsset === undefined) return;
 
-    const fakeFetch = (() =>
+    const fakeFetch = () =>
       Promise.resolve(
         new Response(
           JSON.stringify({
@@ -64,7 +67,7 @@ describe("updater helpers", () => {
           }),
           { status: 200 },
         ),
-      )) as unknown as typeof fetch;
+      );
 
     const result = await checkForUpdate({ currentVersion: "1.0.0", fetchImpl: fakeFetch });
     expect(result).toEqual({
@@ -77,11 +80,11 @@ describe("updater helpers", () => {
     });
   });
 
-  it("reports up-to-date when the latest release matches the current version", async () => {
-    const fakeFetch = (() =>
+  it("GIVEN a matching GitHub release WHEN checking for updates THEN reports up-to-date", async () => {
+    const fakeFetch = () =>
       Promise.resolve(
         new Response(JSON.stringify({ tag_name: "v1.0.0", assets: [] }), { status: 200 }),
-      )) as unknown as typeof fetch;
+      );
 
     const result = await checkForUpdate({ currentVersion: "1.0.0", fetchImpl: fakeFetch });
     expect(result).toEqual({ kind: "up-to-date", currentVersion: "1.0.0" });

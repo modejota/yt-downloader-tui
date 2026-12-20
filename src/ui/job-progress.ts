@@ -2,7 +2,6 @@ import type { DownloadJobState } from "@/domain/queue";
 import { i18n } from "@/i18n/index";
 import { palette } from "@/ui/theme";
 
-/** The label shown for a job's current state. */
 export function jobStatusLabel(state: DownloadJobState): string {
   switch (state.status) {
     case "pending":
@@ -31,10 +30,14 @@ export function jobStatusLabel(state: DownloadJobState): string {
 export function jobProgressRatio(state: DownloadJobState): number {
   if (state.status === "downloading") {
     const total = state.bytesTotal;
+
     return total === undefined || total === 0 ? 0 : state.bytesReceived / total;
   }
+
   if (state.status === "converting") return state.ratio;
+
   if (state.status === "completed") return 1;
+
   return 0;
 }
 
@@ -49,19 +52,17 @@ export function isJobActive(state: DownloadJobState): boolean {
   );
 }
 
-/** A job that can still be cancelled — any active or pending state. */
 export function isJobCancelable(state: DownloadJobState): boolean {
   return state.status !== "completed" && state.status !== "cancelled" && state.status !== "error";
 }
 
-/** A job that can be manually retried from the queue detail screen. */
 export function isJobRetryable(state: DownloadJobState): boolean {
   return state.status === "error" || state.status === "cancelled";
 }
 
-/** The LED color for a job's current stage, shared by panel and detail rows. */
 export function jobStatusColor(state: DownloadJobState): string {
   if (state.status === "downloading" || state.status === "retrying") return palette.gold;
+
   if (
     state.status === "resolving-formats" ||
     state.status === "converting" ||
@@ -69,7 +70,10 @@ export function jobStatusColor(state: DownloadJobState): string {
   ) {
     return palette.cyan;
   }
+
   if (state.status === "completed") return palette.green;
+
   if (state.status === "error") return palette.red;
+
   return palette.dim;
 }

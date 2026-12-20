@@ -16,8 +16,10 @@ import {
 } from "@/extraction/mapping";
 
 const MAX_SEARCH_CONTINUATION_PAGES = 10;
+
 const UNSUPPORTED_SOURCE_MESSAGE =
   "YouTube live streams and 'Mix' playlists are not supported yet.";
+
 const VIDEO_UNAVAILABLE_MESSAGE =
   "This video is not available (it may be private, deleted, or unavailable in your region).";
 
@@ -69,6 +71,7 @@ function installJavascriptEvaluator(): void {
   Platform.shim.eval = async (data) => {
     const sandbox = vm.createContext(Object.create(null));
     const run = vm.compileFunction(data.output, [], { parsingContext: sandbox });
+
     return run();
   };
 }
@@ -86,19 +89,23 @@ function createContinuationStore<Page>(expiredMessage: string) {
       const token = `${sequence}`;
       sequence += 1;
       pages.set(token, page);
+
       return token;
     },
     take(token: string): Page {
       const page = pages.get(token);
       pages.delete(token);
+
       if (page === undefined)
         throw new DomainError("unknown", expiredMessage, { pageToken: token });
+
       return page;
     },
   };
 }
 
 type PlaylistResponse = Awaited<ReturnType<Innertube["getPlaylist"]>>;
+
 type SearchResponse = Awaited<ReturnType<Innertube["search"]>>;
 
 export function createYoutubeExtractionService(): ExtractionService {
@@ -110,18 +117,22 @@ export function createYoutubeExtractionService(): ExtractionService {
   // The session is created lazily (warmed up right away) so the app starts offline and a failed
   // session surfaces as a request error, then gets recreated by the next request.
   let pendingClient: Promise<Innertube> | undefined;
+
   function getClient(): Promise<Innertube> {
     pendingClient ??= Innertube.create().catch((cause: unknown) => {
       pendingClient = undefined;
       throw cause;
     });
+
     return pendingClient;
   }
+
   getClient().catch(() => undefined);
 
   const playlistContinuations = createContinuationStore<PlaylistResponse>(
     "This playlist page is no longer available; reopen it.",
   );
+
   const searchContinuations = createContinuationStore<{ page: SearchResponse; consumed: number }>(
     "This results page is no longer available; repeat the search.",
   );
@@ -130,8 +141,10 @@ export function createYoutubeExtractionService(): ExtractionService {
     if (isMixPlaylistId(playlistId)) {
       throw new DomainError("unsupported-source", UNSUPPORTED_SOURCE_MESSAGE, { playlistId });
     }
+
     try {
       const raw = await (await getClient()).getPlaylist(playlistId);
+
       return { kind: "playlist", playlist: mapPlaylistInfo(raw.info, playlistId) };
     } catch (cause) {
       throw toDomainError(cause, { playlistId });
@@ -141,16 +154,20 @@ export function createYoutubeExtractionService(): ExtractionService {
   async function resolveVideo(videoId: VideoId): Promise<ResolvedSource> {
     try {
       const raw = await (await getClient()).getInfo(videoId);
+
       if (raw.basic_info.is_live === true) {
         throw new DomainError("unsupported-source", UNSUPPORTED_SOURCE_MESSAGE, { videoId });
       }
+
       const status = raw.playability_status?.status;
+
       if (status !== "OK") {
         throw new DomainError("video-unavailable", VIDEO_UNAVAILABLE_MESSAGE, {
           videoId,
           status: status ?? "unknown",
         });
       }
+
       return { kind: "video", video: mapBasicVideoInfo(raw.basic_info, videoId) };
     } catch (cause) {
       throw toDomainError(cause, { videoId });
@@ -161,9 +178,11 @@ export function createYoutubeExtractionService(): ExtractionService {
     signal.throwIfAborted();
 
     const source = parseYoutubeSourceUrl(input);
+
     if (source === undefined) {
       throw new DomainError("video-unavailable", "That is not a valid YouTube URL.", { input });
     }
+
     return source.kind === "playlist"
       ? resolvePlaylist(source.playlistId)
       : resolveVideo(source.videoId);
@@ -191,18 +210,23 @@ export function createYoutubeExtractionService(): ExtractionService {
       for (let pageIndex = 0; pageIndex < MAX_SEARCH_CONTINUATION_PAGES; pageIndex += 1) {
         for (const raw of state.page.results) {
           if (!raw.is(YTNodes.Video)) continue;
+
           if (consumedBefore > 0) {
             consumedBefore -= 1;
             continue;
           }
+
           if (results.length >= resultCount) {
             stoppedMidFeed = true;
             break;
           }
+
           servedFromFeed += 1;
           const video = mapSearchResult(raw);
+
           if (video !== undefined) results.push(video);
         }
+
         if (stoppedMidFeed || !state.page.has_continuation) break;
         state = { page: await state.page.getContinuation(), consumed: 0 };
         consumedBefore = 0;
@@ -216,6 +240,7 @@ export function createYoutubeExtractionService(): ExtractionService {
               consumed: consumedBefore + servedFromFeed,
             })
           : undefined;
+
       return { results, nextPageToken };
     } catch (cause) {
       throw toDomainError(cause, { query });
@@ -237,6 +262,7 @@ export function createYoutubeExtractionService(): ExtractionService {
 
       const items = page.items.flatMap((raw) => {
         if (!raw.is(YTNodes.LockupView, YTNodes.PlaylistVideo)) return [];
+
         return mapPlaylistItem(raw) ?? [];
       });
 
@@ -260,6 +286,7 @@ export function createYoutubeExtractionService(): ExtractionService {
       const client = await getClient();
       // ANDROID is the one client whose stream URLs are reliably fetchable
       const raw = await client.getBasicInfo(videoId, { client: "ANDROID" });
+
       const allFormats = [
         ...(raw.streaming_data?.formats ?? []),
         ...(raw.streaming_data?.adaptive_formats ?? []),
@@ -275,6 +302,7 @@ export function createYoutubeExtractionService(): ExtractionService {
           }
         }),
       );
+
       return candidates.flat();
     } catch (cause) {
       throw toDomainError(cause, { videoId });

@@ -38,6 +38,7 @@ function enqueue(queue: DownloadQueue, videoId: string, fileName: string): Downl
     likeCount: undefined,
     thumbnailUrl: undefined,
   };
+
   return queue.enqueue({
     video,
     selection,
@@ -94,6 +95,7 @@ function scriptedMediaPipeline(): MediaPipeline {
 function immediateDelay(record?: number[]): Delay {
   return (milliseconds) => {
     record?.push(milliseconds);
+
     return Promise.resolve();
   };
 }
@@ -116,14 +118,16 @@ function waitForStatus(
 
     unsubscribe = queue.subscribe((snapshot: DownloadQueueSnapshot) => {
       const job = snapshot.jobs.find((candidate) => candidate.id === id);
+
       if (job !== undefined && job.state.status === status) finish(job);
     });
+
     if (settled) unsubscribe();
   });
 }
 
 describe("createDownloadQueue", () => {
-  it("drives a job pending -> resolving-formats -> downloading -> converting -> completed", async () => {
+  it("GIVEN an enqueued job WHEN processing succeeds THEN transitions through downloading and converting to completed", async () => {
     const extraction = extractionResolvingTo([audioCandidate()]);
     const mediaPipeline = scriptedMediaPipeline();
     const statuses: DownloadJobState["status"][] = [];
@@ -132,6 +136,7 @@ describe("createDownloadQueue", () => {
     const id = enqueue(queue, "v1", "out.mp3");
     queue.subscribe((snapshot) => {
       const job = snapshot.jobs.find((candidate) => candidate.id === id);
+
       if (job !== undefined) statuses.push(job.state.status);
     });
 
@@ -145,10 +150,11 @@ describe("createDownloadQueue", () => {
     expect(statuses).toContain("converting");
   });
 
-  it("caps concurrency at maxConcurrentDownloads and starts the next job when a slot frees", async () => {
+  it("GIVEN more jobs than maxConcurrentDownloads WHEN a running slot frees THEN starts the next pending job", async () => {
     const gates = new Map<string, () => void>();
     const startedPaths: string[] = [];
     const extraction = extractionResolvingTo([audioCandidate()]);
+
     const mediaPipeline: MediaPipeline = {
       async *convert(spec) {
         startedPaths.push(spec.destinationPath);
@@ -157,11 +163,13 @@ describe("createDownloadQueue", () => {
         yield { stage: "done", outputPath: spec.destinationPath };
       },
     };
+
     const queue = createDownloadQueue({ extraction, mediaPipeline, maxConcurrentDownloads: 2 });
 
     const [idA, idB, idC] = ["a.mp3", "b.mp3", "c.mp3"].map((fileName) =>
       enqueue(queue, fileName, fileName),
     );
+
     if (idA === undefined || idB === undefined || idC === undefined) throw new Error("setup");
 
     await waitForStatus(queue, idA, "downloading");
@@ -172,6 +180,7 @@ describe("createDownloadQueue", () => {
     expect(startedPaths).toHaveLength(2);
 
     const releaseA = gates.get(path.join("/downloads", "a.mp3"));
+
     if (releaseA === undefined) throw new Error("gate for a.mp3 missing");
     releaseA();
 
@@ -180,14 +189,19 @@ describe("createDownloadQueue", () => {
     expect(startedPaths).toHaveLength(3);
   });
 
-  it("retries a network DomainError up to the retry budget and then succeeds", async () => {
+  it("GIVEN transient network errors WHEN retrying within budget THEN succeeds on a later attempt", async () => {
     let calls = 0;
+
     const extraction = extractionWith(() => {
       calls += 1;
+
       if (calls < 4) return Promise.reject(new DomainError("network", "boom"));
+
       return Promise.resolve([audioCandidate()]);
     });
+
     const delays: number[] = [];
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -203,12 +217,15 @@ describe("createDownloadQueue", () => {
     expect(delays).toEqual([2000, 4000, 8000]);
   });
 
-  it("moves to error after exhausting the retry budget on repeated network failures", async () => {
+  it("GIVEN repeated network errors WHEN retry budget is exhausted THEN transitions the job to error", async () => {
     let calls = 0;
+
     const extraction = extractionWith(() => {
       calls += 1;
+
       return Promise.reject(new DomainError("network", "boom"));
     });
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -227,12 +244,15 @@ describe("createDownloadQueue", () => {
     });
   });
 
-  it("fails immediately without retrying on a non-network DomainError", async () => {
+  it("GIVEN a non-retryable DomainError WHEN running a job THEN fails immediately without retrying", async () => {
     let calls = 0;
+
     const extraction = extractionWith(() => {
       calls += 1;
+
       return Promise.reject(new DomainError("video-unavailable", "gone"));
     });
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -251,8 +271,9 @@ describe("createDownloadQueue", () => {
     });
   });
 
-  it("fails immediately with a generic message on a non-DomainError throw", async () => {
+  it("GIVEN an unexpected error WHEN running a job THEN fails immediately with a generic message", async () => {
     const extraction = extractionWith(() => Promise.reject(new Error("unexpected")));
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -270,13 +291,17 @@ describe("createDownloadQueue", () => {
     });
   });
 
-  it("manually retries a failed job when retry(id) is called", async () => {
+  it("GIVEN a failed job WHEN retry(id) is called THEN re-runs the job to completion", async () => {
     let calls = 0;
+
     const extraction = extractionWith(() => {
       calls += 1;
+
       if (calls === 1) return Promise.reject(new DomainError("video-unavailable", "gone"));
+
       return Promise.resolve([audioCandidate()]);
     });
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -293,13 +318,17 @@ describe("createDownloadQueue", () => {
     expect(calls).toBe(2);
   });
 
-  it("clears completed and cancelled jobs while keeping errored jobs", async () => {
+  it("GIVEN completed and errored jobs WHEN clearFinished() is called THEN removes completed jobs and keeps errored jobs", async () => {
     let calls = 0;
+
     const extraction = extractionWith(() => {
       calls += 1;
+
       if (calls === 2) return Promise.reject(new DomainError("video-unavailable", "gone"));
+
       return Promise.resolve([audioCandidate()]);
     });
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -322,13 +351,16 @@ describe("createDownloadQueue", () => {
     expect(latest.jobs.map((job) => job.id)).toEqual([errId]);
   });
 
-  it("cancels a pending job without ever starting it", async () => {
+  it("GIVEN a pending job WHEN cancel(id) is called THEN marks it cancelled without starting it", async () => {
     const gates = new Map<string, () => void>();
     let getFormatCandidatesCalls = 0;
+
     const extraction = extractionWith(() => {
       getFormatCandidatesCalls += 1;
+
       return Promise.resolve([audioCandidate()]);
     });
+
     const mediaPipeline: MediaPipeline = {
       async *convert(spec) {
         yield { stage: "downloading", bytesReceived: 0, bytesTotal: undefined };
@@ -336,6 +368,7 @@ describe("createDownloadQueue", () => {
         yield { stage: "done", outputPath: spec.destinationPath };
       },
     };
+
     const queue = createDownloadQueue({ extraction, mediaPipeline, maxConcurrentDownloads: 1 });
 
     const runningId = enqueue(queue, "running", "running.mp3");
@@ -349,9 +382,10 @@ describe("createDownloadQueue", () => {
     expect(getFormatCandidatesCalls).toBe(1);
   });
 
-  it("cancels an actively downloading job and aborts its signal", async () => {
+  it("GIVEN an actively downloading job WHEN cancel(id) is called THEN aborts its signal and marks it cancelled", async () => {
     let capturedSignal: AbortSignal | undefined;
     const extraction = extractionResolvingTo([audioCandidate()]);
+
     const mediaPipeline: MediaPipeline = {
       async *convert(spec, signal) {
         capturedSignal = signal;
@@ -362,6 +396,7 @@ describe("createDownloadQueue", () => {
         yield { stage: "done", outputPath: spec.destinationPath };
       },
     };
+
     const queue = createDownloadQueue({ extraction, mediaPipeline, maxConcurrentDownloads: 1 });
 
     const id = enqueue(queue, "v1", "out.mp3");
@@ -374,8 +409,9 @@ describe("createDownloadQueue", () => {
     expect(capturedSignal?.aborted).toBe(true);
   });
 
-  it("does nothing when cancelling an unknown or already-completed job", async () => {
+  it("GIVEN an unknown or completed job id WHEN cancel(id) is called THEN performs a no-op", async () => {
     const extraction = extractionResolvingTo([audioCandidate()]);
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),
@@ -387,12 +423,13 @@ describe("createDownloadQueue", () => {
     expect(completed.state.status).toBe("completed");
 
     expect(() => queue.cancel(id)).not.toThrow();
-    // SAFETY: deliberately forges an id the queue never issued, to exercise the unknown-id guard.
+    // JUSTIFICATION: deliberately forges an unknown id to exercise the queue's unknown-id guard.
     expect(() => queue.cancel("does-not-exist" as DownloadJobId)).not.toThrow();
   });
 
-  it("notifies every subscriber independently and stops after unsubscribe", async () => {
+  it("GIVEN multiple subscribers WHEN queue state changes THEN notifies each independently until unsubscribed", async () => {
     const extraction = extractionResolvingTo([audioCandidate()]);
+
     const queue = createDownloadQueue({
       extraction,
       mediaPipeline: scriptedMediaPipeline(),

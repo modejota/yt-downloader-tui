@@ -9,6 +9,7 @@ import { loadUnfinishedJobs, saveUnfinishedJobs } from "@/download-queue/history
 
 function sampleJob(id: string, status: DownloadJob["state"]): DownloadJob {
   return {
+    // JUSTIFICATION: test fixture; DownloadJobId is an opaque nominal brand with no runtime invariant.
     id: id as DownloadJob["id"],
     video: {
       id: createVideoId(`vid-${id}`),
@@ -45,7 +46,7 @@ describe("queue history persistence", () => {
     await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
   });
 
-  it("saves only unfinished jobs and restores them cleanly", async () => {
+  it("GIVEN a mix of finished and unfinished jobs WHEN saving history THEN restores only unfinished jobs", async () => {
     await saveUnfinishedJobs(
       [
         sampleJob("1", { status: "completed", outputPath: "/tmp/track-1.mp3" }),
@@ -62,7 +63,7 @@ describe("queue history persistence", () => {
     expect(restored[0]?.normalizeAudio).toBe(true);
   });
 
-  it("returns an empty list when history file is missing or corrupted", async () => {
+  it("GIVEN a missing or corrupted history file WHEN loading history THEN returns an empty list", async () => {
     expect(await loadUnfinishedJobs(filePath)).toEqual([]);
     await fs.writeFile(filePath, "{not valid json");
     expect(await loadUnfinishedJobs(filePath)).toEqual([]);

@@ -16,7 +16,9 @@ import path from "node:path";
 import pkg from "../package.json";
 
 const ROOT = path.resolve(import.meta.dir, "..");
+
 const ENTRYPOINT = path.join(ROOT, "src", "index.tsx");
+
 const ICON_PATH = path.join(ROOT, "assets", "icon.ico");
 
 const TARGETS = ["windows-x64", "linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"] as const;
@@ -24,8 +26,13 @@ const TARGETS = ["windows-x64", "linux-x64", "linux-arm64", "darwin-x64", "darwi
 type Target = (typeof TARGETS)[number];
 
 function parseTarget(name: string): Target {
-  if ((TARGETS as readonly string[]).includes(name)) return name as Target;
-  throw new Error(`Unknown target "${name}". Use one of: ${TARGETS.join(", ")}, all`);
+  const target = TARGETS.find((candidate) => candidate === name);
+
+  if (target === undefined) {
+    throw new Error(`Unknown target "${name}". Use one of: ${TARGETS.join(", ")}, all`);
+  }
+
+  return target;
 }
 
 function buildTarget(target: Target): void {
@@ -65,6 +72,7 @@ function buildTarget(target: Target): void {
     stdout: "inherit",
     stderr: "inherit",
   });
+
   if (proc.exitCode !== 0) {
     throw new Error(`Build failed for ${target} (exit code ${proc.exitCode})`);
   }
@@ -74,7 +82,9 @@ function buildTarget(target: Target): void {
 }
 
 const hostTarget = `${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
+
 const requested = process.argv.slice(2);
+
 const targets: readonly Target[] = requested.includes("all")
   ? TARGETS
   : (requested.length === 0 ? [hostTarget] : requested).map(parseTarget);

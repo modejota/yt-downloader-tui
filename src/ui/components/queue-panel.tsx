@@ -9,6 +9,7 @@ import { useQueueStore } from "@/ui/queue-store";
 import { ProgressBar } from "@/ui/components/progress-bar";
 
 const BAR_WIDTH = 22;
+
 const SIDEWAYS_WIDTH = 60;
 
 /**

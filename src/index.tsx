@@ -10,4 +10,5 @@ if (await runCliIfRequested(process.argv.slice(2))) {
 
 // Screens report DomainErrors themselves; OpenTUI's console overlay would show users stack traces.
 const renderer = await createCliRenderer({ exitOnCtrlC: true, openConsoleOnError: false });
+
 createRoot(renderer).render(<App />);

@@ -32,8 +32,10 @@ export function ServicesProvider({
 /** Every screen mounts under ServicesProvider once the app has finished loading — see app.tsx. */
 export function useServices(): Services {
   const services = useContext(ServicesContext);
+
   if (services === undefined) {
     throw new Error("useServices() called outside <ServicesProvider>.");
   }
+
   return services;
 }

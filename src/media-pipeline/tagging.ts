@@ -9,7 +9,9 @@ export async function fetchMetadataTags(
   signal: AbortSignal,
 ): Promise<MetadataTags> {
   const tags = { title: metadata.title, artist: metadata.artist };
+
   if (metadata.thumbnailUrl === undefined) return tags;
+
   return { ...tags, images: [await fetchCoverArt(metadata.thumbnailUrl, signal)] };
 }
 
@@ -18,6 +20,7 @@ async function fetchCoverArt(url: string, signal: AbortSignal): Promise<Attached
     if (signal.aborted) throw cause;
     throw new DomainError("conversion", "Could not fetch the cover art to embed it.", { url });
   });
+
   if (!response.ok) {
     throw new DomainError(
       "conversion",
@@ -25,7 +28,9 @@ async function fetchCoverArt(url: string, signal: AbortSignal): Promise<Attached
       { url, status: String(response.status) },
     );
   }
+
   const data = new Uint8Array(await response.arrayBuffer());
   const mimeType = response.headers.get("content-type") ?? "image/jpeg";
+
   return { data, mimeType, kind: "coverFront" };
 }

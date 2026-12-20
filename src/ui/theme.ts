@@ -50,10 +50,8 @@ export const glyphs = {
     : (["-", "\\", "|", "/"] as const),
 } as const;
 
-/** A dot that reads as a status LED at one glance; color it per state. */
 export const STATUS_DOT = glyphs.dot;
 
-/** Shared select styling so every list in the app looks like the same app. */
 export const selectStyle = {
   textColor: palette.text,
   backgroundColor: "transparent",

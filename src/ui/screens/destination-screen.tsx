@@ -24,7 +24,6 @@ type Props = {
   readonly onBack: () => void;
 };
 
-/** Destination folder, defaulting to the configured downloads folder. */
 export function DestinationScreen({
   video,
   candidates,
@@ -39,16 +38,20 @@ export function DestinationScreen({
   async function handleSubmitFolder(downloadFolder: string): Promise<void> {
     const directoryPath = await resolveDownloadDirectory(downloadFolder, undefined);
     await ensureWritable(directoryPath);
+
     const resolution = await resolveDestinationWithPolicy(
       directoryPath,
       video.title,
       outputExtension(selection),
       defaults.duplicatePolicy,
     );
+
     if (resolution.kind === "skipped") {
       onSkip();
+
       return;
     }
+
     await checkDiskSpaceFor(directoryPath, estimateBytes(candidates));
     onConfirm(resolution.destination);
   }
