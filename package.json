@@ -23,30 +23,30 @@
     "build:all": "bun scripts/build.ts all"
   },
   "dependencies": {
-    "@mediabunny/aac-encoder": "1.55.1",
-    "@mediabunny/flac-encoder": "1.55.1",
-    "@mediabunny/mp3-encoder": "1.55.1",
-    "@opentui/core": "0.5.4",
-    "@opentui/react": "0.5.4",
+    "@mediabunny/aac-encoder": "1.66.8",
+    "@mediabunny/flac-encoder": "1.66.8",
+    "@mediabunny/mp3-encoder": "1.66.8",
+    "@opentui/core": "0.9.19",
+    "@opentui/react": "0.9.19",
     "@wasm-audio-decoders/aac": "0.0.1",
-    "i18next": "26.4.0",
-    "mediabunny": "1.55.1",
+    "i18next": "27.2.16",
+    "mediabunny": "1.66.8",
     "opus-decoder": "0.7.12",
     "opusscript": "0.1.1",
-    "react": "19.2.8",
-    "react-i18next": "17.0.12",
-    "valibot": "1.4.2",
-    "youtubei.js": "18.0.0",
-    "zustand": "5.0.15"
+    "react": "19.3.1",
+    "react-i18next": "18.0.4",
+    "valibot": "1.6.0",
+    "youtubei.js": "18.3.0",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@types/bun": "1.3.14",
-    "@types/react": "19.2.18",
-    "oxfmt": "0.64.0",
-    "oxlint": "1.79.0",
+    "@types/bun": "1.5.0",
+    "@types/react": "19.3.4",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
     "oxlint-anti-slop": "0.5.0"
   },
   "peerDependencies": {
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }

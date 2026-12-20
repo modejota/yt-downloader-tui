@@ -127,10 +127,10 @@ type RawPlaylistVideoItem = {
 
 /** The current default renderer for playlist/uploads feeds as of youtubei.js 18. */
 type RawLockupPlaylistItem = {
-  readonly content_id: string;
+  readonly content_id?: string;
   readonly content_type: string;
   readonly metadata: {
-    readonly title: { toString(): string };
+    readonly title?: { toString(): string };
     readonly metadata: {
       readonly metadata_rows: readonly {
         readonly metadata_parts?: readonly { readonly text: { toString(): string } | null }[];
@@ -156,7 +156,7 @@ function findDurationLabel(
 }
 
 export function mapPlaylistItem(raw: RawPlaylistItem): Video | undefined {
-  if (!("content_id" in raw)) {
+  if (!("content_type" in raw)) {
     return {
       id: createVideoId(raw.id),
       title: raw.title.toString(),
@@ -168,7 +168,14 @@ export function mapPlaylistItem(raw: RawPlaylistItem): Video | undefined {
     };
   }
 
-  if (raw.content_type !== "VIDEO" || raw.metadata === null) return undefined;
+  if (
+    raw.content_type !== "VIDEO" ||
+    raw.metadata === null ||
+    raw.content_id === undefined ||
+    raw.content_id.length === 0
+  ) {
+    return undefined;
+  }
 
   const channelName =
     raw.metadata.metadata?.metadata_rows[0]?.metadata_parts?.[0]?.text?.toString() ?? "";
@@ -177,7 +184,7 @@ export function mapPlaylistItem(raw: RawPlaylistItem): Video | undefined {
 
   return {
     id: createVideoId(raw.content_id),
-    title: raw.metadata.title.toString(),
+    title: raw.metadata.title?.toString() ?? "",
     channelName,
     durationSeconds: durationLabel === undefined ? 0 : parseDurationLabel(durationLabel),
     viewCount: 0,
