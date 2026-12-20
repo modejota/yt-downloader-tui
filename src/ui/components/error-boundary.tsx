@@ -2,7 +2,7 @@ import { Component, type ReactNode } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
-import { palette } from "@/ui/theme";
+import { glyphs, palette } from "@/ui/theme";
 import { useScreenHints } from "@/ui/components/chrome";
 
 type Props = { readonly children: ReactNode };
@@ -46,7 +46,7 @@ function CrashNotice({ onRestart }: { readonly onRestart: () => void }) {
       }}
     >
       <text>
-        <span fg={palette.red}>✕ </span>
+        <span fg={palette.red}>{glyphs.cross} </span>
         <span fg={palette.text}>{t("app.unexpectedError")}</span>
       </text>
       <text fg={palette.dimmer}>{t("app.unexpectedErrorHint")}</text>

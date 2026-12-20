@@ -6,13 +6,11 @@ export type PlaylistId = Brand<string, "PlaylistId">;
 /** YouTube ids are opaque tokens; the only invariant the brand carries is that one is present. */
 export function createVideoId(value: string): VideoId {
   if (value.length === 0) throw new RangeError("A video id cannot be empty.");
-  // SAFETY: the guard above establishes the non-empty invariant the VideoId brand stands for.
   return value as VideoId;
 }
 
 export function createPlaylistId(value: string): PlaylistId {
   if (value.length === 0) throw new RangeError("A playlist id cannot be empty.");
-  // SAFETY: the guard above establishes the non-empty invariant the PlaylistId brand stands for.
   return value as PlaylistId;
 }
 
@@ -36,36 +34,52 @@ export type SourceContainer = "mp4" | "webm";
 export type SourceVideoCodec = "av1" | "h264" | "h265" | "vp9";
 export type SourceAudioCodec = "aac" | "opus";
 
-/**
- * A concrete downloadable stream YouTube offers for a Video. The app only
- * ever produces audio, so the pipeline only consumes the audio track
- */
-export type FormatCandidate =
-  | {
-      readonly role: "progressive";
-      readonly formatId: string;
-      /** A ready-to-fetch HTTPS URL; extraction resolves any signature deciphering before this is returned. */
-      readonly url: string;
-      readonly container: SourceContainer;
-      readonly videoCodec: SourceVideoCodec;
-      readonly audioCodec: SourceAudioCodec;
-      readonly heightPixels: number;
-      readonly bitrateBps: number;
-      readonly approximateSizeBytes: number | undefined;
-    }
-  | {
-      readonly role: "audio-only";
-      readonly formatId: string;
-      /** A ready-to-fetch HTTPS URL; extraction resolves any signature deciphering before this is returned. */
-      readonly url: string;
-      readonly container: SourceContainer;
-      readonly audioCodec: SourceAudioCodec;
-      readonly bitrateBps: number;
-      readonly approximateSizeBytes: number | undefined;
-    };
+type BaseFormatCandidate = {
+  readonly formatId: string;
+  /** Ready-to-fetch HTTPS URL; extraction resolves signature deciphering before returning. */
+  readonly url: string;
+  readonly container: SourceContainer;
+  readonly audioCodec: SourceAudioCodec;
+  readonly bitrateBps: number;
+  readonly approximateSizeBytes: number | undefined;
+};
 
-export type AudioOutputFormat = "aac" | "flac" | "mp3" | "opus" | "wav";
-export type AudioQualityMode = "cbr" | "vbr";
+/** A concrete downloadable audio-bearing stream YouTube offers for a Video. */
+export type FormatCandidate =
+  | (BaseFormatCandidate & {
+      readonly role: "progressive";
+      readonly videoCodec: SourceVideoCodec;
+      readonly heightPixels: number;
+    })
+  | (BaseFormatCandidate & { readonly role: "audio-only" });
+
+export const LOSSY_AUDIO_FORMATS = ["mp3", "aac", "opus"] as const;
+export const LOSSLESS_AUDIO_FORMATS = ["flac", "wav"] as const;
+export const AUDIO_FORMATS = [...LOSSY_AUDIO_FORMATS, ...LOSSLESS_AUDIO_FORMATS] as const;
+export const AUDIO_QUALITY_MODES = ["cbr", "vbr"] as const;
+export const AUDIO_BITRATES: readonly AudioBitrate[] = ["max", 320, 256, 192, 128, 96];
+
+export type LossyAudioFormat = (typeof LOSSY_AUDIO_FORMATS)[number];
+export type LosslessAudioFormat = (typeof LOSSLESS_AUDIO_FORMATS)[number];
+export type AudioOutputFormat = (typeof AUDIO_FORMATS)[number];
+export type AudioQualityMode = (typeof AUDIO_QUALITY_MODES)[number];
+export type AudioBitrate = number | "max";
+
+export const AUDIO_EXTENSIONS = {
+  mp3: "mp3",
+  aac: "m4a",
+  opus: "opus",
+  flac: "flac",
+  wav: "wav",
+} as const satisfies Record<AudioOutputFormat, string>;
+
+export function isLossyAudioFormat(format: AudioOutputFormat): format is LossyAudioFormat {
+  return (LOSSY_AUDIO_FORMATS as readonly string[]).includes(format);
+}
+
+export function outputExtension(selection: Pick<MediaSelection, "format">): string {
+  return AUDIO_EXTENSIONS[selection.format];
+}
 
 export type TrimRange = {
   readonly startSeconds: number;
@@ -81,10 +95,19 @@ export function createTrimRange(startSeconds: number, endSeconds: number): TrimR
   return { startSeconds, endSeconds };
 }
 
-export type MediaSelection = {
-  readonly kind: "audio";
-  readonly format: AudioOutputFormat;
-  readonly bitrateKbps: number | "max";
+export type LossyAudioSelection = {
+  readonly format: LossyAudioFormat;
+  readonly bitrateKbps: AudioBitrate;
   readonly qualityMode: AudioQualityMode | undefined;
   readonly trim: TrimRange | undefined;
 };
+
+export type LosslessAudioSelection = {
+  readonly format: LosslessAudioFormat;
+  readonly bitrateKbps: "max";
+  readonly qualityMode: undefined;
+  readonly trim: TrimRange | undefined;
+};
+
+/** Discriminated by `format` so lossless outputs cannot carry a lossy bitrate or mode. */
+export type MediaSelection = LossyAudioSelection | LosslessAudioSelection;

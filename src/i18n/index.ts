@@ -5,7 +5,16 @@ import type { Language } from "@/domain/config";
 import en from "@/i18n/locales/en.json";
 import es from "@/i18n/locales/es.json";
 
-type SupportedLanguage = "en" | "es";
+type SupportedLanguage = Exclude<Language, "system">;
+
+/** Recursive dot-path keys derived directly from `en.json` for compile-time key safety. */
+type NestedKeyOf<Obj> = {
+  [Key in keyof Obj & string]: Obj[Key] extends Record<string, unknown>
+    ? `${Key}.${NestedKeyOf<Obj[Key]>}`
+    : Key;
+}[keyof Obj & string];
+
+export type TranslationKey = NestedKeyOf<typeof en>;
 
 /** The OS locale, narrowed to a supported language (English otherwise). */
 function detectSystemLanguage(): SupportedLanguage {
@@ -17,7 +26,7 @@ function resolveLanguage(language: Language): SupportedLanguage {
   return language === "system" ? detectSystemLanguage() : language;
 }
 
-// Resources are static and inline, so this is ready to use synchronously right after this module loads
+// Resources are static and inline, so this is ready to use synchronously right after this module loads.
 void i18next.use(initReactI18next).init({
   resources: { en: { translation: en }, es: { translation: es } },
   lng: "en",

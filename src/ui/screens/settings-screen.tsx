@@ -2,8 +2,12 @@ import { useState } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
-import type { Defaults, Language, QueuePanelPosition } from "@/domain/config";
-import { MAX_CONCURRENT_DOWNLOADS_HARD_CAP } from "@/domain/config";
+import {
+  LANGUAGES,
+  MAX_CONCURRENT_DOWNLOADS_HARD_CAP,
+  QUEUE_PANEL_POSITIONS,
+  type Defaults,
+} from "@/domain/config";
 import { saveDefaults } from "@/config/index";
 import {
   AUDIO_BITRATES,
@@ -11,14 +15,13 @@ import {
   AUDIO_QUALITY_MODES,
   audioFormatHasBitrateChoice,
 } from "@/ui/format-options";
+import { APP_VERSION, checkForUpdate, installUpdate } from "@/updater/index";
 import { Form, choicesOf, type Choice, type FormRow } from "@/ui/components/form";
 import { LegalNoticeScreen } from "@/ui/screens/legal-notice-screen";
 import { Screen } from "@/ui/components/chrome";
 import { useServices } from "@/ui/services-context";
 
-const LANGUAGES: readonly Language[] = ["system", "en", "es"];
 const SEARCH_RESULT_PRESETS: readonly number[] = [5, 10, 15, 20, 30, 50];
-const PANEL_POSITIONS: readonly QueuePanelPosition[] = ["bottom", "top", "left", "right"];
 const PARALLEL_DOWNLOADS = Array.from(
   { length: MAX_CONCURRENT_DOWNLOADS_HARD_CAP },
   (_, index) => index + 1,
@@ -31,8 +34,10 @@ function withCurrent(values: readonly number[], current: number): number[] {
 
 export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
   const { t } = useTranslation();
-  const { defaults, updateDefaults } = useServices();
+  const { defaults, updateDefaults, availableUpdate, setAvailableUpdate } = useServices();
   const [showLegalNotice, setShowLegalNotice] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<string | undefined>(undefined);
+  const [updateBusy, setUpdateBusy] = useState(false);
 
   useKeyboard((key) => {
     if (key.name !== "escape") return;
@@ -55,6 +60,41 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
 
   function save(partial: Partial<Defaults>): void {
     void saveDefaults(partial).then(updateDefaults);
+  }
+
+  async function handleUpdateAction(): Promise<void> {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    try {
+      if (availableUpdate !== undefined) {
+        setUpdateMessage(t("updater.downloading", { latest: availableUpdate.latestVersion }));
+        const result = await installUpdate(availableUpdate);
+        if (result.ok) {
+          setAvailableUpdate?.(undefined);
+          setUpdateMessage(t("updater.installed", { latest: result.version }));
+        } else if (result.reason === "dev-mode") {
+          setUpdateMessage(t("updater.devMode"));
+        } else {
+          setUpdateMessage(t("updater.failed", { message: result.message }));
+        }
+        return;
+      }
+
+      setUpdateMessage(t("updater.checking"));
+      const check = await checkForUpdate();
+      if (check.kind === "available") {
+        setAvailableUpdate?.(check);
+        setUpdateMessage(
+          t("updater.available", { latest: check.latestVersion, current: check.currentVersion }),
+        );
+      } else if (check.kind === "up-to-date") {
+        setUpdateMessage(t("updater.upToDate", { version: check.currentVersion }));
+      } else {
+        setUpdateMessage(t("updater.failed", { message: check.message }));
+      }
+    } finally {
+      setUpdateBusy(false);
+    }
   }
 
   const upperCase = (value: string) => value.toUpperCase();
@@ -123,7 +163,7 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
       kind: "choice",
       id: "panel-position",
       label: t("settings.panelLabel"),
-      choices: choicesFor("queuePanelPosition", PANEL_POSITIONS, (position) =>
+      choices: choicesFor("queuePanelPosition", QUEUE_PANEL_POSITIONS, (position) =>
         t(`settings.panel.${position}`),
       ),
     },
@@ -138,12 +178,29 @@ export function SettingsScreen({ onBack }: { readonly onBack: () => void }) {
     { kind: "heading", label: t("settings.aboutHeading") },
     {
       kind: "action",
+      id: "check-updates",
+      label:
+        availableUpdate !== undefined
+          ? t("updater.installAction", { latest: availableUpdate.latestVersion })
+          : t("settings.checkUpdatesLabel"),
+      tone: availableUpdate !== undefined ? "primary" : "normal",
+      onTrigger: () => void handleUpdateAction(),
+    },
+    ...(updateMessage !== undefined
+      ? ([{ kind: "info", text: updateMessage, tone: "dim" }] as const)
+      : []),
+    {
+      kind: "action",
       id: "legal-notice",
       label: t("settings.legalNoticeLabel"),
       tone: "normal",
       onTrigger: () => setShowLegalNotice(true),
     },
-    { kind: "info", text: t("settings.savesAutomatically"), tone: "dim" },
+    {
+      kind: "info",
+      text: `${t("settings.versionLabel", { version: APP_VERSION })} · ${t("settings.savesAutomatically")}`,
+      tone: "dim",
+    },
   ];
 
   return (

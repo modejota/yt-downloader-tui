@@ -3,9 +3,9 @@
 #
 #   git tag v1.0.0 && git push origin v1.0.0
 #
-# Everything is cross-compiled on one Linux runner. `--os/--cpu "*"` makes bun
-# install the native packages (OpenTUI renderer, node-av codec addon) for every
-# platform, and scripts/build.ts embeds the target's addon in its executable.
+# Windows is built on `windows-latest` so `bun build --compile --windows-icon`
+# embeds `assets/icon.ico` and PE version metadata into the .exe. Linux and
+# macOS targets are cross-compiled on `ubuntu-latest`.
 
 name: Release
 
@@ -17,11 +17,10 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build-unix:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies for every platform
@@ -30,24 +29,60 @@ jobs:
       - name: Test
         run: bun test
 
-      - name: Build all targets
-        run: bun scripts/build.ts all
+      - name: Build Linux and macOS targets
+        run: bun scripts/build.ts linux-x64 linux-arm64 darwin-x64 darwin-arm64
 
-      - name: Package
+      - name: Package Unix archives
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          mkdir release
-          for target in windows-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
+          mkdir -p release
+          for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
             name="yt-downloader-tui-v${VERSION}-${target}"
-            if [ "${target}" = windows-x64 ]; then
-              mv "dist/yt-downloader-tui-${target}.exe" "release/${name}.exe"
-            else
-              chmod +x "dist/yt-downloader-tui-${target}"
-              tar -czf "release/${name}.tar.gz" -C dist "yt-downloader-tui-${target}" \
-                --transform "s|^yt-downloader-tui-${target}|yt-downloader-tui|"
-            fi
+            chmod +x "dist/yt-downloader-tui-${target}"
+            tar -czf "release/${name}.tar.gz" -C dist "yt-downloader-tui-${target}" \
+              --transform "s|^yt-downloader-tui-${target}|yt-downloader-tui|"
           done
-          cd release && sha256sum ./* > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-unix
+          path: release/*
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build Windows executable with embedded icon
+        run: bun scripts/build.ts windows-x64
+
+      - name: Package Windows executable
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          New-Item -ItemType Directory -Force release | Out-Null
+          Move-Item "dist/yt-downloader-tui-windows-x64.exe" "release/yt-downloader-tui-v${version}-windows-x64.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release/*
+
+  publish:
+    needs: [build-unix, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: cd release && sha256sum ./* > SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

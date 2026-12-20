@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import type { Playlist, Video } from "@/domain/media";
 import { parseYoutubeSourceUrl } from "@/extraction/mapping";
 import { onSubmitString } from "@/ui/opentui-input-fix";
-import { palette, inputStyle } from "@/ui/theme";
+import { glyphs, inputStyle, palette } from "@/ui/theme";
 import { Card, ErrorLine, Spinner, useScreenHints } from "@/ui/components/chrome";
 import { failureMessage } from "@/errors/human-message";
+import { IDLE_STATUS, type AsyncStatus } from "@/ui/flow";
 import { dismissLastFinished, useQueueStore, type FinishedDownload } from "@/ui/queue-store";
 import { useServices } from "@/ui/services-context";
 
@@ -28,11 +29,9 @@ export function HomeScreen({
   onPlaylistResolved,
   onSearchResults,
 }: Props) {
-  const { extraction, defaults } = useServices();
+  const { extraction, defaults, availableUpdate } = useServices();
   const { t } = useTranslation();
-  const [status, setStatus] = useState<
-    { kind: "idle" } | { kind: "busy" } | { kind: "error"; message: string }
-  >({ kind: "idle" });
+  const [status, setStatus] = useState<AsyncStatus>(IDLE_STATUS);
   // Announced instead of the stale "added to queue" notice, which belongs to the flow that produced it.
   const lastFinished = useQueueStore((state) => state.lastFinished);
 
@@ -90,8 +89,12 @@ export function HomeScreen({
           />
         </Card>
         <box style={{ flexDirection: "column", paddingLeft: 1, gap: 0 }}>
-          <text fg={palette.dimmer}>▸ {t("home.tipUrl")}</text>
-          <text fg={palette.dimmer}>▸ {t("home.tipSearch")}</text>
+          <text fg={palette.dimmer}>
+            {glyphs.bullet} {t("home.tipUrl")}
+          </text>
+          <text fg={palette.dimmer}>
+            {glyphs.bullet} {t("home.tipSearch")}
+          </text>
         </box>
         {status.kind === "busy" ? <Spinner label={t("home.searching")} /> : undefined}
         {status.kind === "error" ? <ErrorLine message={status.message} /> : undefined}
@@ -100,8 +103,16 @@ export function HomeScreen({
         ) : undefined}
         {status.kind === "idle" && lastFinished === undefined && notice !== undefined ? (
           <text>
-            <span fg={palette.green}>✓ </span>
+            <span fg={palette.green}>{glyphs.check} </span>
             <span fg={palette.dim}>{notice}</span>
+          </text>
+        ) : undefined}
+        {availableUpdate !== undefined ? (
+          <text fg={palette.gold}>
+            {t("updater.available", {
+              latest: availableUpdate.latestVersion,
+              current: availableUpdate.currentVersion,
+            })}
           </text>
         ) : undefined}
       </box>
@@ -114,14 +125,14 @@ function FinishedNotice({ finished }: { readonly finished: FinishedDownload }) {
   if (finished.outcome === "completed") {
     return (
       <text>
-        <span fg={palette.green}>✓ </span>
+        <span fg={palette.green}>{glyphs.check} </span>
         <span fg={palette.dim}>{t("home.downloadCompleted", { title: finished.title })}</span>
       </text>
     );
   }
   return (
     <text>
-      <span fg={palette.red}>✕ </span>
+      <span fg={palette.red}>{glyphs.cross} </span>
       <span fg={palette.dim}>
         {t("home.downloadFailed", { title: finished.title, message: finished.message })}
       </span>

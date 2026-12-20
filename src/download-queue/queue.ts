@@ -9,12 +9,11 @@ import type {
   DownloadQueueSnapshot,
 } from "@/domain/queue";
 import type { EmbeddedMetadata, ExtractionService, MediaPipeline } from "@/domain/ports";
-import { DomainError } from "@/errors/domain-error";
+import { DomainError, isRetryableError } from "@/errors/domain-error";
 import { failureMessage } from "@/errors/human-message";
 import { i18n } from "@/i18n/index";
 import { selectConversionSource } from "@/download-queue/select-conversion-source";
-import { realDelay, withNetworkRetry } from "@/download-queue/retry";
-import type { Delay } from "@/download-queue/retry";
+import { realDelay, withNetworkRetry, type Delay } from "@/download-queue/retry";
 
 type DownloadJobRequest = {
   readonly video: Video;
@@ -29,6 +28,10 @@ export interface DownloadQueue {
   enqueue(job: DownloadJobRequest): DownloadJobId;
   /** Valid in any state except "completed". No-op otherwise. */
   cancel(id: DownloadJobId): void;
+  /** Re-queues a failed or cancelled job from scratch. No-op for other states. */
+  retry(id: DownloadJobId): void;
+  /** Updates concurrency cap live and immediately starts pending jobs if slots opened. */
+  setMaxConcurrentDownloads(limit: number): void;
   subscribe(listener: (snapshot: DownloadQueueSnapshot) => void): Unsubscribe;
 }
 
@@ -57,7 +60,8 @@ function embeddedMetadataFor(job: DownloadJob): EmbeddedMetadata | undefined {
  * The download-queue state machine + concurrency limiter.
  */
 export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueue {
-  const { extraction, mediaPipeline, maxConcurrentDownloads, delay = realDelay } = options;
+  const { extraction, mediaPipeline, delay = realDelay } = options;
+  let concurrencyLimit = Math.max(1, options.maxConcurrentDownloads);
 
   const jobsById = new Map<DownloadJobId, DownloadJob>();
   /** One entry per in-flight job; its size is the number of occupied concurrency slots. */
@@ -87,7 +91,9 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
     const candidates = await extraction.getFormatCandidates(job.video.id, signal);
     const source = selectConversionSource(candidates);
     if (source === undefined) {
-      throw new DomainError("format-unavailable", "No audio stream is available for this video.");
+      throw new DomainError("format-unavailable", "No audio stream is available for this video.", {
+        videoId: job.video.id,
+      });
     }
     const spec = {
       source,
@@ -127,33 +133,39 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
     runningJobs.set(job.id, controller);
 
     try {
-      const outputPath = await withNetworkRetry(() => downloadOnce(job, controller.signal), delay);
+      const outputPath = await withNetworkRetry(() => downloadOnce(job, controller.signal), {
+        delay,
+        signal: controller.signal,
+        onRetry: (attempt, maxAttempts) =>
+          updateJobState(job.id, { status: "retrying", attempt, maxAttempts }),
+      });
       updateJobState(job.id, { status: "completed", outputPath });
     } catch (cause) {
       updateJobState(job.id, {
         status: "error",
         message: failureMessage(cause, i18n.t("errors.unknown")),
+        retryable: isRetryableError(cause),
       });
     } finally {
       runningJobs.delete(job.id);
-      startNextPendingJob();
+      startPendingJobs();
     }
   }
 
-  function startNextPendingJob(): void {
-    if (runningJobs.size >= maxConcurrentDownloads) return;
-    const next = [...jobsById.values()].find((job) => job.state.status === "pending");
-    if (next === undefined) return;
-    // runJob registers itself in runningJobs and leaves "pending" synchronously, before its first await.
-    void runJob(next);
+  function startPendingJobs(): void {
+    while (runningJobs.size < concurrencyLimit) {
+      const next = [...jobsById.values()].find((job) => job.state.status === "pending");
+      if (next === undefined) return;
+      // runJob registers itself in runningJobs and leaves "pending" synchronously, before its first await.
+      void runJob(next);
+    }
   }
 
   function enqueue(request: DownloadJobRequest): DownloadJobId {
-    // SAFETY: randomUUID mints a fresh, unique string, and this queue is the only issuer of DownloadJobIds.
     const id = crypto.randomUUID() as DownloadJobId;
     jobsById.set(id, { ...request, id, state: { status: "pending" } });
     notify();
-    startNextPendingJob();
+    startPendingJobs();
     return id;
   }
 
@@ -162,11 +174,29 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
     updateJobState(id, { status: "cancelled" });
   }
 
+  function retry(id: DownloadJobId): void {
+    const existing = jobsById.get(id);
+    if (
+      existing === undefined ||
+      (existing.state.status !== "error" && existing.state.status !== "cancelled")
+    ) {
+      return;
+    }
+    jobsById.set(id, { ...existing, state: { status: "pending" } });
+    notify();
+    startPendingJobs();
+  }
+
+  function setMaxConcurrentDownloads(limit: number): void {
+    concurrencyLimit = Math.max(1, limit);
+    startPendingJobs();
+  }
+
   function subscribe(listener: (snapshot: DownloadQueueSnapshot) => void): Unsubscribe {
     listeners.add(listener);
     listener(snapshot());
     return () => listeners.delete(listener);
   }
 
-  return { enqueue, cancel, subscribe };
+  return { enqueue, cancel, retry, setMaxConcurrentDownloads, subscribe };
 }

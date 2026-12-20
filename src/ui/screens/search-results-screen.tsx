@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { Video } from "@/domain/media";
 import { formatCount, formatDuration } from "@/ui/format-video-summary";
 import { truncateText } from "@/ui/truncate";
-import { palette } from "@/ui/theme";
+import { glyphs, palette } from "@/ui/theme";
 import { ErrorLine, Screen, Spinner } from "@/ui/components/chrome";
 import { failureMessage } from "@/errors/human-message";
 import { useServices } from "@/ui/services-context";
@@ -99,7 +99,7 @@ export function SearchResultsScreen({ query, results, nextPageToken, onPick, onB
           backgroundColor: isCursor ? palette.surfaceRaised : "transparent",
         }}
       >
-        <text fg={isCursor ? palette.accentBright : "transparent"}>❯ </text>
+        <text fg={isCursor ? palette.accentBright : "transparent"}>{glyphs.cursor} </text>
         <box style={{ flexDirection: "row", flexGrow: 1, paddingRight: 1 }}>
           <text>
             <span fg={isCursor ? palette.text : palette.dim}>{title}</span>
@@ -135,12 +135,14 @@ export function SearchResultsScreen({ query, results, nextPageToken, onPick, onB
               backgroundColor: loadMoreRowActive ? palette.surfaceRaised : "transparent",
             }}
           >
-            <text fg={loadMoreRowActive ? palette.accentBright : "transparent"}>❯ </text>
+            <text fg={loadMoreRowActive ? palette.accentBright : "transparent"}>
+              {glyphs.cursor}{" "}
+            </text>
             {moreStatus.kind === "loading" ? (
               <Spinner label={t("searchResults.loadingMore")} />
             ) : (
               <text fg={loadMoreRowActive ? palette.gold : palette.dim}>
-                ▸ {t("searchResults.loadMore")}
+                {glyphs.bullet} {t("searchResults.loadMore")}
               </text>
             )}
           </box>

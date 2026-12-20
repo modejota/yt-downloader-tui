@@ -1,4 +1,4 @@
-import { Conversion, FilePathTarget, Output } from "mediabunny";
+import { Conversion, FilePathTarget, Output, type MetadataTags } from "mediabunny";
 
 import { DomainError } from "@/errors/domain-error";
 import type { ConversionProgress, ConversionSpec, MediaPipeline } from "@/domain/ports";
@@ -10,6 +10,9 @@ import { fetchMetadataTags } from "@/media-pipeline/tagging";
 
 type PushProgress = (event: ConversionProgress) => void;
 
+/** Minimum interval between consecutive progress updates to avoid flooding the TUI renderer. */
+const PROGRESS_THROTTLE_MS = 60;
+
 export function createMediaPipeline(): MediaPipeline {
   return { convert };
 }
@@ -18,7 +21,7 @@ async function* convert(
   spec: ConversionSpec,
   signal: AbortSignal,
 ): AsyncGenerator<ConversionProgress> {
-  await ensureCodecsRegistered();
+  ensureCodecsRegistered();
 
   const channel = createProgressChannel<ConversionProgress>();
   runConversion(spec, channel.push, signal).then(channel.close, (cause: unknown) =>
@@ -34,9 +37,31 @@ async function runConversion(
   push: PushProgress,
   signal: AbortSignal,
 ): Promise<void> {
-  const input = await openStreamedInput(spec.source, signal, (bytesReceived, bytesTotal) =>
-    push({ stage: "downloading", bytesReceived, bytesTotal }),
-  );
+  // Fetch cover art up front so tagging never resets an in-progress download/conversion bar.
+  let metadataTags: MetadataTags | undefined;
+  if (spec.metadata !== undefined) {
+    push({ stage: "tagging" });
+    metadataTags = await fetchMetadataTags(spec.metadata, signal);
+  }
+
+  // Track a single monotonic high-water mark and suppress downloading events once conversion
+  // starts so concurrent HTTP chunk arrivals and codec callbacks never make the bar jump back.
+  let conversionStarted = false;
+  let highWaterMark = 0;
+  let lastProgressAt = 0;
+
+  const input = await openStreamedInput(spec.source, signal, (bytesReceived, bytesTotal) => {
+    if (conversionStarted) return;
+    const now = performance.now();
+    const isComplete = bytesTotal !== undefined && bytesReceived >= bytesTotal;
+    if (!isComplete && lastProgressAt > 0 && now - lastProgressAt < PROGRESS_THROTTLE_MS) return;
+    lastProgressAt = now;
+
+    if (bytesTotal !== undefined && bytesTotal > 0) {
+      highWaterMark = Math.max(highWaterMark, Math.min(1, bytesReceived / bytesTotal));
+    }
+    push({ stage: "downloading", bytesReceived, bytesTotal });
+  });
 
   try {
     const plan = planAudioConversion(spec.source, spec.selection);
@@ -56,13 +81,24 @@ async function runConversion(
       const reasons = conversion.discardedTracks.map((discarded) => discarded.reason).join(", ");
       throw new DomainError("conversion", "Could not prepare the media conversion.", { reasons });
     }
-    conversion.onProgress = (ratio) => push({ stage: "converting", ratio, mode: plan.mode });
 
-    // mediabunny only accepts metadata before the output starts, so tagging is reported up front.
-    if (spec.metadata !== undefined) {
-      push({ stage: "tagging" });
-      output.setMetadataTags(await fetchMetadataTags(spec.metadata, signal));
+    if (metadataTags !== undefined) {
+      output.setMetadataTags(metadataTags);
     }
+
+    conversionStarted = true;
+    lastProgressAt = 0;
+    conversion.onProgress = (rawRatio) => {
+      const clamped = Math.min(1, Math.max(0, rawRatio));
+      const monotonic = Math.max(highWaterMark, clamped);
+      const now = performance.now();
+      if (monotonic < 1 && lastProgressAt > 0 && now - lastProgressAt < PROGRESS_THROTTLE_MS) {
+        return;
+      }
+      highWaterMark = monotonic;
+      lastProgressAt = now;
+      push({ stage: "converting", ratio: monotonic, mode: plan.mode });
+    };
 
     // Wire the AbortSignal to mediabunny's own cancel() so an in-flight conversion stops promptly.
     const cancel = () => void Promise.all([conversion.cancel(), output.cancel()]);

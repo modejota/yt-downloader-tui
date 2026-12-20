@@ -1,5 +1,6 @@
 {
   "name": "yt-downloader-tui",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -25,12 +26,13 @@
     "@mediabunny/aac-encoder": "1.55.1",
     "@mediabunny/flac-encoder": "1.55.1",
     "@mediabunny/mp3-encoder": "1.55.1",
-    "@mediabunny/server": "1.55.1",
     "@opentui/core": "0.5.4",
     "@opentui/react": "0.5.4",
-    "check-disk-space": "3.4.0",
+    "@wasm-audio-decoders/aac": "^0.0.1",
     "i18next": "26.4.0",
     "mediabunny": "1.55.1",
+    "opus-decoder": "^0.7.12",
+    "opusscript": "^0.1.1",
     "react": "19.2.8",
     "react-i18next": "17.0.12",
     "valibot": "1.4.2",
@@ -45,8 +47,5 @@
   },
   "peerDependencies": {
     "typescript": "7.0.2"
-  },
-  "trustedDependencies": [
-    "node-av"
-  ]
+  }
 }

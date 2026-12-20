@@ -1,7 +1,7 @@
 import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
-import { palette } from "@/ui/theme";
+import { glyphs, palette } from "@/ui/theme";
 import { useScreenHints } from "@/ui/components/chrome";
 
 export function LegalNoticeScreen({ onContinue }: { readonly onContinue: () => void }) {
@@ -35,7 +35,7 @@ export function LegalNoticeScreen({ onContinue }: { readonly onContinue: () => v
         }}
       >
         <text>
-          <span fg={palette.accent}>▶ </span>
+          <span fg={palette.accent}>{glyphs.play} </span>
           <span fg={palette.text}>{t("app.title")}</span>
         </text>
         <text fg={palette.dim}>{t("legalNotice.body")}</text>

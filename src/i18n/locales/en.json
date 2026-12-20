@@ -22,6 +22,7 @@
     "open": "Open",
     "submit": "Submit",
     "cancelJob": "Cancel job",
+    "retryJob": "Retry failed",
     "restart": "Start over"
   },
   "home": {
@@ -125,6 +126,7 @@
     "packaging": "Packaging",
     "converting": "Converting",
     "tagging": "Tagging",
+    "retrying": "Retrying ({{attempt}}/{{max}})…",
     "completed": "Completed",
     "cancelled": "Cancelled",
     "error": "Error: {{message}}"
@@ -165,7 +167,19 @@
     "no": "No",
     "best": "Best",
     "legalNoticeLabel": "View the legal notice",
+    "checkUpdatesLabel": "Check for updates",
+    "versionLabel": "Version {{version}}",
     "savesAutomatically": "Changes save automatically."
+  },
+  "updater": {
+    "checking": "Checking for updates…",
+    "upToDate": "You're on the latest version (v{{version}}).",
+    "available": "Update available: v{{latest}} (current: v{{current}}). Press U in Settings to update.",
+    "installAction": "Install update v{{latest}}",
+    "downloading": "Downloading v{{latest}}…",
+    "installed": "Updated to v{{latest}}! Restart the app to use the new version.",
+    "failed": "Could not update: {{message}}",
+    "devMode": "Auto-update is only available in compiled release builds."
   },
   "legalNotice": {
     "body": "Using this application is the responsibility of whoever uses it, and is subject to YouTube's Terms of Service and the copyright law applicable in your country.",
@@ -176,6 +190,7 @@
     "videoUnavailable": "This video isn't available (it may be private, deleted, or not accessible in your region).",
     "unsupportedSource": "Live streams and YouTube \"Mix\" playlists aren't supported yet.",
     "network": "Couldn't connect. Check your connection and try again.",
+    "rateLimited": "YouTube temporarily rate-limited this request. Wait a moment and retry.",
     "diskSpace": "Not enough space in \"{{path}}\" to complete the download.",
     "filesystemPermission": "Can't write to \"{{path}}\"; choose another destination folder.",
     "formatUnavailable": "That quality isn't available for this video.",

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useKeyboard } from "@opentui/react";
 
-import { palette, inputStyle } from "@/ui/theme";
+import { glyphs, inputStyle, palette } from "@/ui/theme";
 import { onSubmitString } from "@/ui/opentui-input-fix";
 
 /** One option of a choice row; it knows whether it is the current value and how to become it. */
@@ -152,7 +152,7 @@ function renderRow(
           {row.choices.map((choice) => (
             <text key={choice.label}>
               <span fg={choice.selected ? palette.gold : palette.dimmer}>
-                {choice.selected ? "◉" : "○"}{" "}
+                {choice.selected ? glyphs.checked : glyphs.unchecked}{" "}
               </span>
               <span fg={choice.selected ? palette.text : palette.dim}>{choice.label}</span>
             </text>
@@ -192,7 +192,7 @@ function renderRow(
     <FieldRow key={row.id} focused={focused} label="">
       <text>
         <span fg={primary ? palette.gold : focused ? palette.accentBright : palette.dim}>
-          ▶ {row.label}
+          {glyphs.play} {row.label}
         </span>
       </text>
     </FieldRow>
@@ -220,7 +220,7 @@ function FieldRow({
       }}
     >
       <box style={{ width: 2 }}>
-        <text fg={focused ? palette.accent : "transparent"}>❯ </text>
+        <text fg={focused ? palette.accent : "transparent"}>{glyphs.cursor} </text>
       </box>
       <box style={{ width: LABEL_COLUMN_WIDTH }}>
         <text fg={focused ? palette.accentBright : palette.dim}>{label}</text>

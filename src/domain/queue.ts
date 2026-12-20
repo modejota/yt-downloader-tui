@@ -18,8 +18,9 @@ export type DownloadJobState =
     }
   | { readonly status: "converting"; readonly ratio: number; readonly mode: "remux" | "transcode" }
   | { readonly status: "tagging" }
+  | { readonly status: "retrying"; readonly attempt: number; readonly maxAttempts: number }
   | { readonly status: "completed"; readonly outputPath: string }
-  | { readonly status: "error"; readonly message: string }
+  | { readonly status: "error"; readonly message: string; readonly retryable: boolean }
   | { readonly status: "cancelled" };
 
 export type DownloadJob = {

@@ -25,8 +25,33 @@ export const palette = {
   dimmer: "#59627a", // hints, decoration
 } as const;
 
+/**
+ * Legacy Windows 10 conhost (Consolas / Lucida Console) lacks many Unicode glyphs (e.g. U+25C9,
+ * U+276F, Braille) and renders them as `?`. Modern terminals (Windows Terminal, VS Code, macOS,
+ * Linux) support full Unicode.
+ */
+const SUPPORTS_RICH_UNICODE =
+  process.platform !== "win32" ||
+  Boolean(process.env["WT_SESSION"] || process.env["TERM_PROGRAM"] || process.env["ConEmuPID"]);
+
+export const glyphs = {
+  /** Always ASCII-safe so checkboxes/radios never appear as `?` on Windows 10. */
+  checked: "[x]",
+  unchecked: "[ ]",
+  cursor: ">",
+  play: SUPPORTS_RICH_UNICODE ? "▶" : ">",
+  bullet: SUPPORTS_RICH_UNICODE ? "▸" : "-",
+  bar: SUPPORTS_RICH_UNICODE ? "▍" : "|",
+  check: SUPPORTS_RICH_UNICODE ? "✓" : "+",
+  cross: SUPPORTS_RICH_UNICODE ? "✕" : "x",
+  dot: SUPPORTS_RICH_UNICODE ? "●" : "*",
+  spinnerFrames: SUPPORTS_RICH_UNICODE
+    ? (["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"] as const)
+    : (["-", "\\", "|", "/"] as const),
+} as const;
+
 /** A dot that reads as a status LED at one glance; color it per state. */
-export const STATUS_DOT = "●";
+export const STATUS_DOT = glyphs.dot;
 
 /** Shared select styling so every list in the app looks like the same app. */
 export const selectStyle = {

@@ -22,7 +22,6 @@ import { createDownloadQueue } from "@/download-queue/queue";
 import type { DownloadQueue, Unsubscribe } from "@/download-queue/queue";
 
 const selection: MediaSelection = {
-  kind: "audio",
   format: "mp3",
   bitrateKbps: 192,
   qualityMode: undefined,
@@ -224,6 +223,7 @@ describe("createDownloadQueue", () => {
     expect(errored.state).toEqual({
       status: "error",
       message: toHumanMessage(new DomainError("network", "boom")),
+      retryable: true,
     });
   });
 
@@ -247,6 +247,7 @@ describe("createDownloadQueue", () => {
     expect(errored.state).toEqual({
       status: "error",
       message: toHumanMessage(new DomainError("video-unavailable", "gone")),
+      retryable: false,
     });
   });
 
@@ -265,7 +266,31 @@ describe("createDownloadQueue", () => {
     expect(errored.state).toEqual({
       status: "error",
       message: toHumanMessage(new DomainError("unknown", "boom")),
+      retryable: false,
     });
+  });
+
+  it("manually retries a failed job when retry(id) is called", async () => {
+    let calls = 0;
+    const extraction = extractionWith(() => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new DomainError("video-unavailable", "gone"));
+      return Promise.resolve([audioCandidate()]);
+    });
+    const queue = createDownloadQueue({
+      extraction,
+      mediaPipeline: scriptedMediaPipeline(),
+      maxConcurrentDownloads: 1,
+      delay: immediateDelay(),
+    });
+
+    const id = enqueue(queue, "v1", "out.mp3");
+    await waitForStatus(queue, id, "error");
+
+    queue.retry(id);
+    const completed = await waitForStatus(queue, id, "completed");
+    expect(completed.state.status).toBe("completed");
+    expect(calls).toBe(2);
   });
 
   it("cancels a pending job without ever starting it", async () => {

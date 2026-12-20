@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { Defaults } from "@/domain/config";
 import type { ExtractionService, MediaPipeline } from "@/domain/ports";
 import type { DownloadQueue } from "@/download-queue/queue";
+import type { AvailableUpdate } from "@/updater/index";
 
 export type Services = {
   readonly extraction: ExtractionService;
@@ -11,6 +12,9 @@ export type Services = {
   readonly defaults: Defaults;
   /** Reflects a saved settings change into every screen without an app restart. */
   readonly updateDefaults: (defaults: Defaults) => void;
+  /** Populated asynchronously when a newer GitHub Release is detected. */
+  readonly availableUpdate?: AvailableUpdate;
+  readonly setAvailableUpdate?: (update: AvailableUpdate | undefined) => void;
 };
 
 const ServicesContext = createContext<Services | undefined>(undefined);

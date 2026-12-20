@@ -40,6 +40,12 @@ function fakeServices(): Services {
     cancel() {
       throw new Error("not used in this test");
     },
+    retry() {
+      throw new Error("not used in this test");
+    },
+    setMaxConcurrentDownloads() {
+      throw new Error("not used in this test");
+    },
     subscribe() {
       return () => {};
     },
@@ -69,7 +75,6 @@ const STUB_JOB: DownloadJob = {
     thumbnailUrl: undefined,
   },
   selection: {
-    kind: "audio",
     format: "mp3",
     bitrateKbps: 320,
     qualityMode: "vbr",

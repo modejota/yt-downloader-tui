@@ -3,10 +3,18 @@ import type { VideoSelectionPair } from "@/ui/screens/playlist-format-flow";
 
 export type NonEmptyArray<Item> = readonly [Item, ...Item[]];
 
+/** Shared state machine for async form submissions across screens. */
+export type AsyncStatus =
+  | { readonly kind: "idle" }
+  | { readonly kind: "busy" }
+  | { readonly kind: "error"; readonly message: string };
+
+export const IDLE_STATUS: AsyncStatus = { kind: "idle" };
+
 /**
  * The navigable screens up to enqueueing a job. Once a job is enqueued, it
  * stops being part of this navigation — its progress lives in the
- * persistent queue panel/detail screen instead
+ * persistent queue panel/detail screen instead.
  */
 export type FlowState =
   | { readonly screen: "home"; readonly notice: string | undefined }

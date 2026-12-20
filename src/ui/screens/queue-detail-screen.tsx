@@ -2,8 +2,8 @@ import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
 import type { DownloadJobState } from "@/domain/queue";
-import { palette, selectStyle } from "@/ui/theme";
-import { isJobActive, isJobCancelable, jobStatusLabel } from "@/ui/job-progress";
+import { glyphs, palette, selectStyle } from "@/ui/theme";
+import { isJobActive, isJobCancelable, isJobRetryable, jobStatusLabel } from "@/ui/job-progress";
 import { useQueueStore } from "@/ui/queue-store";
 import { Screen } from "@/ui/components/chrome";
 import { useServices } from "@/ui/services-context";
@@ -18,13 +18,28 @@ function countBy(
   return jobs.filter((job) => predicate(job.state)).length;
 }
 
+function jobPrefix(state: DownloadJobState): string {
+  if (state.status === "completed") return `${glyphs.check} `;
+  if (state.status === "error") return `${glyphs.cross} `;
+  if (state.status === "cancelled") return "- ";
+  return "";
+}
+
 export function QueueDetailScreen({ onClose }: { readonly onClose: () => void }) {
   const { t } = useTranslation();
   const { downloadQueue } = useServices();
   const jobs = useQueueStore((state) => state.snapshot.jobs);
 
   useKeyboard((key) => {
-    if (key.name === "escape") onClose();
+    if (key.name === "escape") {
+      onClose();
+      return;
+    }
+    if (key.name === "r" && !key.ctrl) {
+      for (const job of jobs) {
+        if (isJobRetryable(job.state)) downloadQueue.retry(job.id);
+      }
+    }
   });
 
   const activeCount = countBy(jobs, isJobActive);
@@ -48,6 +63,7 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
       hints={[
         { keys: "↑↓", label: t("hints.move") },
         { keys: "Enter", label: t("hints.cancelJob") },
+        { keys: "R", label: t("hints.retryJob") },
         { keys: "Esc", label: t("hints.close") },
       ]}
     >
@@ -59,7 +75,7 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
           width="100%"
           height={Math.min(visibleJobs.length * 2 + 1, LIST_HEIGHT_CAP)}
           options={visibleJobs.map((job) => ({
-            name: isJobCancelable(job.state) ? job.video.title : `✓ ${job.video.title}`,
+            name: `${jobPrefix(job.state)}${job.video.title}`,
             description: jobStatusLabel(job.state),
           }))}
           // react-doctor-disable-next-line react-doctor/no-unknown-property -- real OpenTUI `Select` prop (@opentui/core/renderables/Select.d.ts), not an unrecognized DOM attribute
@@ -67,7 +83,9 @@ export function QueueDetailScreen({ onClose }: { readonly onClose: () => void })
           {...selectStyle}
           onSelect={(index) => {
             const job = visibleJobs[index];
-            if (job !== undefined && isJobCancelable(job.state)) downloadQueue.cancel(job.id);
+            if (job === undefined) return;
+            if (isJobCancelable(job.state)) downloadQueue.cancel(job.id);
+            else if (isJobRetryable(job.state)) downloadQueue.retry(job.id);
           }}
         />
       )}

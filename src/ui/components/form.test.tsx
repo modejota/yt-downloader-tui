@@ -55,20 +55,20 @@ describe("Form", () => {
     try {
       await setup.renderOnce();
       let frame = await setup.waitForFrame((text) => text.includes("choice=A"));
-      expect(frame).toContain("◉ A");
+      expect(frame).toContain("[x] A");
 
       await interact(() => setup.mockInput.pressArrow("right"));
       frame = await setup.waitForFrame((text) => text.includes("choice=B"));
-      expect(frame).toContain("◉ B");
+      expect(frame).toContain("[x] B");
 
       await interact(() => setup.mockInput.pressArrow("right"));
       await interact(() => setup.mockInput.pressArrow("right")); // past C wraps back to A
       frame = await setup.waitForFrame((text) => text.includes("choice=A"));
-      expect(frame).toContain("◉ A");
+      expect(frame).toContain("[x] A");
 
       await interact(() => setup.mockInput.pressArrow("left")); // before A wraps to C
       frame = await setup.waitForFrame((text) => text.includes("choice=C"));
-      expect(frame).toContain("◉ C");
+      expect(frame).toContain("[x] C");
     } finally {
       setup.renderer.destroy();
     }

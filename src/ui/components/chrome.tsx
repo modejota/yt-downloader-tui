@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { palette } from "@/ui/theme";
+import { glyphs, palette } from "@/ui/theme";
 import { isJobActive } from "@/ui/job-progress";
 import { useQueueStore } from "@/ui/queue-store";
 
@@ -11,8 +11,6 @@ export type KeyHint = {
 };
 
 type RegisterHints = (hints: readonly KeyHint[]) => void;
-
-const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 const HintContext = createContext<RegisterHints | undefined>(undefined);
 
@@ -49,7 +47,7 @@ function BrandBand() {
       }}
     >
       <text>
-        <span fg={palette.accent}>▶ </span>
+        <span fg={palette.accent}>{glyphs.play} </span>
         <span fg={palette.text}>{t("app.title")}</span>
       </text>
       <text>
@@ -130,7 +128,7 @@ export function Screen({
   return (
     <box style={{ flexDirection: "column", flexGrow: 1, padding: 1, gap: 1 }}>
       <box style={{ flexDirection: "row", gap: 1, alignItems: "center" }}>
-        <text fg={palette.accent}>▍</text>
+        <text fg={palette.accent}>{glyphs.bar}</text>
         <text>
           <span fg={palette.text}>{title}</span>
           {subtitle !== undefined ? <span fg={palette.dimmer}> — {subtitle}</span> : undefined}
@@ -177,7 +175,7 @@ export function Spinner({ label }: { readonly label: string }) {
 
   return (
     <text>
-      <span fg={palette.gold}>{SPINNER_FRAMES[frame % SPINNER_FRAMES.length]}</span>
+      <span fg={palette.gold}>{glyphs.spinnerFrames[frame % glyphs.spinnerFrames.length]}</span>
       <span fg={palette.dim}> {label}</span>
     </text>
   );
@@ -187,7 +185,7 @@ export function Spinner({ label }: { readonly label: string }) {
 export function ErrorLine({ message }: { readonly message: string }) {
   return (
     <text>
-      <span fg={palette.red}>✕ </span>
+      <span fg={palette.red}>{glyphs.cross} </span>
       <span fg={palette.red}>{message}</span>
     </text>
   );

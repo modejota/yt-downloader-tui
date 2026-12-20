@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
 import type { Playlist, Video } from "@/domain/media";
-import { selectStyle } from "@/ui/theme";
+import { glyphs, selectStyle } from "@/ui/theme";
 import { formatPlaylistItemSummary } from "@/ui/format-video-summary";
 import { ErrorLine, Screen, Spinner } from "@/ui/components/chrome";
 import { failureMessage } from "@/errors/human-message";
@@ -35,25 +35,32 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
   >({ kind: "loading" });
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
+  const abortRef = useRef<AbortController | undefined>(undefined);
+
   useKeyboard((key) => {
     if (key.name === "escape") onBack();
   });
 
   const loadPage = useCallback(
     (pageToken: string | undefined): void => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       setStatus({ kind: "loading" });
-      const signal = new AbortController().signal;
-      extraction.listPlaylistItems(playlist.id, pageToken, signal).then(
+      extraction.listPlaylistItems(playlist.id, pageToken, controller.signal).then(
         (page) => {
+          if (controller.signal.aborted) return;
           setItems((current) => [...current, ...page.items]);
           setNextPageToken(page.nextPageToken);
           setStatus({ kind: "ready" });
         },
-        (cause: unknown) =>
+        (cause: unknown) => {
+          if (controller.signal.aborted) return;
           setStatus({
             kind: "error",
             message: failureMessage(cause, t("playlistItems.loadError")),
-          }),
+          });
+        },
       );
     },
     [playlist.id, extraction, t],
@@ -61,7 +68,7 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
 
   useEffect(() => {
     loadPage(undefined);
-    // Fetching the first page is this screen's one-time setup, tied to `playlist`.
+    return () => abortRef.current?.abort();
   }, [loadPage]);
 
   if (status.kind === "loading" && items.length === 0) {
@@ -110,7 +117,7 @@ export function PlaylistItemsScreen({ playlist, onConfirm, onBack }: Props) {
         options={rows.map((row) => {
           if (row.kind === "video") {
             return {
-              name: `${checked.has(row.video.id) ? "◉" : "○"} ${row.video.title}`,
+              name: `${checked.has(row.video.id) ? glyphs.checked : glyphs.unchecked} ${row.video.title}`,
               description: formatPlaylistItemSummary(row.video),
             };
           }

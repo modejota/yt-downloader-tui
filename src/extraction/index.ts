@@ -27,8 +27,21 @@ function toDomainError(cause: unknown, context: Readonly<Record<string, string>>
 
   const message = cause instanceof Error ? cause.message : String(cause);
 
+  if (/status code 429|too many requests|rate.?limit/iu.test(message)) {
+    return new DomainError(
+      "rate-limited",
+      "YouTube temporarily rate-limited this request. Wait a moment and retry.",
+      context,
+    );
+  }
+
   // Bun's fetch reports connection failures as a TypeError carrying a `code`.
-  if (cause instanceof TypeError || /status code 5\d\d/u.test(message)) {
+  if (
+    cause instanceof TypeError ||
+    /status code 5\d\d|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|network/iu.test(
+      message,
+    )
+  ) {
     return new DomainError(
       "network",
       "Could not connect to YouTube. Check your connection and try again.",

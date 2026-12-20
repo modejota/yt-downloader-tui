@@ -22,6 +22,7 @@
     "open": "Abrir",
     "submit": "Enviar",
     "cancelJob": "Cancelar trabajo",
+    "retryJob": "Reintentar fallido",
     "restart": "Volver a empezar"
   },
   "home": {
@@ -125,6 +126,7 @@
     "packaging": "Empaquetando",
     "converting": "Convirtiendo",
     "tagging": "Etiquetando",
+    "retrying": "Reintentando ({{attempt}}/{{max}})…",
     "completed": "Completada",
     "cancelled": "Cancelada",
     "error": "Error: {{message}}"
@@ -165,7 +167,19 @@
     "no": "No",
     "best": "Máxima",
     "legalNoticeLabel": "Ver el aviso legal",
+    "checkUpdatesLabel": "Buscar actualizaciones",
+    "versionLabel": "Versión {{version}}",
     "savesAutomatically": "Los cambios se guardan automáticamente."
+  },
+  "updater": {
+    "checking": "Buscando actualizaciones…",
+    "upToDate": "Tienes la última versión (v{{version}}).",
+    "available": "Actualización disponible: v{{latest}} (actual: v{{current}}). Abre Ajustes para actualizar.",
+    "installAction": "Instalar actualización v{{latest}}",
+    "downloading": "Descargando v{{latest}}…",
+    "installed": "Actualizado a v{{latest}}. Reinicia la aplicación para usar la nueva versión.",
+    "failed": "No se pudo actualizar: {{message}}",
+    "devMode": "La actualización automática solo está disponible en el ejecutable compilado."
   },
   "legalNotice": {
     "body": "El uso de esta aplicación es responsabilidad de quien la usa, y está sujeto a los Términos de Servicio de YouTube y a la legislación de derechos de autor aplicable en tu país.",
@@ -176,6 +190,7 @@
     "videoUnavailable": "Este vídeo no está disponible (puede ser privado, haber sido eliminado, o no estar accesible en tu región).",
     "unsupportedSource": "Los directos y las listas \"Mix\" de YouTube no son soportados por ahora.",
     "network": "No se ha podido conectar. Comprueba tu conexión e inténtalo de nuevo.",
+    "rateLimited": "YouTube ha limitado temporalmente las peticiones. Espera un momento y reintenta.",
     "diskSpace": "No hay espacio suficiente en \"{{path}}\" para completar la descarga.",
     "filesystemPermission": "No se puede escribir en \"{{path}}\"; elige otra carpeta de destino.",
     "formatUnavailable": "Esa calidad no está disponible para este vídeo.",

@@ -2,20 +2,17 @@ import { useEffect, useState } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useTranslation } from "react-i18next";
 
-import type {
-  AudioOutputFormat,
-  AudioQualityMode,
-  FormatCandidate,
-  MediaSelection,
-  Video,
-} from "@/domain/media";
-import { createTrimRange } from "@/domain/media";
 import {
-  AUDIO_BITRATES,
-  AUDIO_FORMATS,
-  AUDIO_QUALITY_MODES,
-  audioFormatHasBitrateChoice,
-} from "@/ui/format-options";
+  createTrimRange,
+  isLossyAudioFormat,
+  type AudioOutputFormat,
+  type AudioQualityMode,
+  type FormatCandidate,
+  type MediaSelection,
+  type TrimRange,
+  type Video,
+} from "@/domain/media";
+import { AUDIO_BITRATES, AUDIO_FORMATS, AUDIO_QUALITY_MODES } from "@/ui/format-options";
 import { failureMessage } from "@/errors/human-message";
 import { estimateBytes, mediaDetails } from "@/ui/format-summary";
 import { videoSummary } from "@/ui/format-video-summary";
@@ -73,15 +70,21 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
   });
 
   useEffect(() => {
-    const signal = new AbortController().signal;
-    extraction.getFormatCandidates(video.id, signal).then(
-      (candidates) => setFormats({ kind: "ready", candidates }),
-      (cause: unknown) =>
-        setFormats({
-          kind: "failed",
-          message: failureMessage(cause, t("formatSelection.loadError")),
-        }),
+    const controller = new AbortController();
+    extraction.getFormatCandidates(video.id, controller.signal).then(
+      (candidates) => {
+        if (!controller.signal.aborted) setFormats({ kind: "ready", candidates });
+      },
+      (cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setFormats({
+            kind: "failed",
+            message: failureMessage(cause, t("formatSelection.loadError")),
+          });
+        }
+      },
     );
+    return () => controller.abort();
   }, [video.id, extraction, t]);
 
   if (formats.kind === "loading") {
@@ -101,7 +104,7 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
   }
 
   const { candidates } = formats;
-  const losslessAudio = !audioFormatHasBitrateChoice(draft.audioFormat);
+  const losslessAudio = !isLossyAudioFormat(draft.audioFormat);
   const upperCase = (value: string) => value.toUpperCase();
 
   function update(patch: Partial<Draft>): void {
@@ -109,30 +112,37 @@ export function FormatSelectionScreen({ video, progressLabel, onConfirm, onBack 
   }
 
   function buildSelection(): BuildResult {
-    const base: MediaSelection = {
-      kind: "audio",
-      format: draft.audioFormat,
-      bitrateKbps: losslessAudio ? "max" : draft.bitrate,
-      qualityMode: losslessAudio ? undefined : draft.qualityMode,
-      trim: undefined,
-    };
-
-    if (!draft.trimEnabled) {
-      return { ok: true, selection: base };
+    let trim: TrimRange | undefined;
+    if (draft.trimEnabled) {
+      const start = Number.parseInt(draft.trimStart.trim(), 10);
+      if (Number.isNaN(start) || start < 0) {
+        return { ok: false, message: t("formatSelection.trimStartNegative") };
+      }
+      const end = Number.parseInt(draft.trimEnd.trim(), 10);
+      if (Number.isNaN(end)) {
+        return { ok: false, message: t("formatSelection.trimInvalidNumber") };
+      }
+      if (end <= start) {
+        return { ok: false, message: t("formatSelection.trimEndBeforeStart") };
+      }
+      trim = createTrimRange(start, end);
     }
 
-    const start = Number.parseInt(draft.trimStart.trim(), 10);
-    if (Number.isNaN(start) || start < 0) {
-      return { ok: false, message: t("formatSelection.trimStartNegative") };
-    }
-    const end = Number.parseInt(draft.trimEnd.trim(), 10);
-    if (Number.isNaN(end)) {
-      return { ok: false, message: t("formatSelection.trimInvalidNumber") };
-    }
-    if (end <= start) {
-      return { ok: false, message: t("formatSelection.trimEndBeforeStart") };
-    }
-    return { ok: true, selection: { ...base, trim: createTrimRange(start, end) } };
+    const selection: MediaSelection = isLossyAudioFormat(draft.audioFormat)
+      ? {
+          format: draft.audioFormat,
+          bitrateKbps: draft.bitrate,
+          qualityMode: draft.qualityMode,
+          trim,
+        }
+      : {
+          format: draft.audioFormat,
+          bitrateKbps: "max",
+          qualityMode: undefined,
+          trim,
+        };
+
+    return { ok: true, selection };
   }
 
   function confirm(): void {

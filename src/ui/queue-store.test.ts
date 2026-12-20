@@ -19,7 +19,6 @@ function job(title: string, state: DownloadJobState): DownloadJob {
       thumbnailUrl: undefined,
     },
     selection: {
-      kind: "audio",
       format: "mp3",
       bitrateKbps: "max",
       qualityMode: "vbr",
@@ -40,6 +39,12 @@ function manualQueue() {
         throw new Error("not used in this test");
       },
       cancel() {
+        throw new Error("not used in this test");
+      },
+      retry() {
+        throw new Error("not used in this test");
+      },
+      setMaxConcurrentDownloads() {
         throw new Error("not used in this test");
       },
       subscribe(next) {
@@ -77,7 +82,7 @@ describe("connectQueueStore", () => {
 
     publish([
       job("Song", { status: "completed", outputPath: "/tmp/Song.mp3" }),
-      job("Other", { status: "error", message: "No network" }),
+      job("Other", { status: "error", message: "No network", retryable: true }),
     ]);
     expect(useQueueStore.getState().lastFinished).toEqual({
       outcome: "failed",

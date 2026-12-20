@@ -6,7 +6,6 @@ import { audioFormatHasBitrateChoice, outputExtension } from "@/ui/format-option
 describe("outputExtension", () => {
   it("maps every audio format to its file extension", () => {
     const selection = (format: MediaSelection["format"]): MediaSelection => ({
-      kind: "audio",
       format,
       bitrateKbps: "max",
       qualityMode: undefined,

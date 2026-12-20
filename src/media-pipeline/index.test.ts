@@ -103,7 +103,6 @@ async function convertToMp3(
       approximateSizeBytes: undefined,
     },
     selection: {
-      kind: "audio",
       format: "mp3",
       bitrateKbps: 64,
       qualityMode: "cbr",
@@ -144,6 +143,18 @@ describe("media-pipeline module", () => {
     expect(
       convertingEvents.every((event) => event.stage === "converting" && event.mode === "transcode"),
     ).toBe(true);
+    // Progress must never move backwards or revert from converting back to downloading.
+    let sawConverting = false;
+    let lastRatio = 0;
+    for (const event of events) {
+      if (event.stage === "converting") {
+        sawConverting = true;
+        expect(event.ratio).toBeGreaterThanOrEqual(lastRatio);
+        lastRatio = event.ratio;
+      } else if (event.stage === "downloading") {
+        expect(sawConverting).toBe(false);
+      }
+    }
     expect(events.at(-1)).toEqual({ stage: "done", outputPath: destinationPath });
 
     const outputStats = await fs.stat(destinationPath);

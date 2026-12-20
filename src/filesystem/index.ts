@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import checkDiskSpace from "check-disk-space";
 
 import { DomainError } from "@/errors/domain-error";
 import type { Destination } from "@/domain/queue";
@@ -118,8 +117,9 @@ export async function checkDiskSpaceFor(
   directoryPath: string,
   estimatedBytes: number,
 ): Promise<void> {
-  const diskSpace = await checkDiskSpace(directoryPath);
-  if (diskSpace.free < estimatedBytes) {
+  const stats = await fs.statfs(directoryPath);
+  const freeBytes = stats.bavail * stats.bsize;
+  if (freeBytes < estimatedBytes) {
     throw new DomainError("disk-space", `Insufficient disk space at ${directoryPath}`, {
       path: directoryPath,
     });

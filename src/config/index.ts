@@ -4,12 +4,15 @@ import path from "node:path";
 
 import * as v from "valibot";
 
-import type { Defaults } from "@/domain/config";
 import {
   DEFAULT_SETTINGS,
+  LANGUAGES,
   MAX_CONCURRENT_DOWNLOADS_HARD_CAP,
+  QUEUE_PANEL_POSITIONS,
   SEARCH_RESULTS_COUNT_HARD_CAP,
+  type Defaults,
 } from "@/domain/config";
+import { AUDIO_FORMATS, AUDIO_QUALITY_MODES } from "@/domain/media";
 import { defaultDownloadsFolder } from "@/filesystem/index";
 
 const positiveIntegerOrMax = v.union([
@@ -19,17 +22,14 @@ const positiveIntegerOrMax = v.union([
 
 export function defaultsSchema(downloadFolderFallback: string) {
   const fieldsSchema = v.object({
-    language: v.fallback(v.picklist(["en", "es", "system"]), DEFAULT_SETTINGS.language),
-    defaultAudioFormat: v.fallback(
-      v.picklist(["aac", "flac", "mp3", "opus", "wav"]),
-      DEFAULT_SETTINGS.defaultAudioFormat,
-    ),
+    language: v.fallback(v.picklist(LANGUAGES), DEFAULT_SETTINGS.language),
+    defaultAudioFormat: v.fallback(v.picklist(AUDIO_FORMATS), DEFAULT_SETTINGS.defaultAudioFormat),
     defaultAudioBitrateKbps: v.fallback(
       positiveIntegerOrMax,
       DEFAULT_SETTINGS.defaultAudioBitrateKbps,
     ),
     defaultAudioQualityMode: v.fallback(
-      v.picklist(["cbr", "vbr"]),
+      v.picklist(AUDIO_QUALITY_MODES),
       DEFAULT_SETTINGS.defaultAudioQualityMode,
     ),
     downloadFolder: v.fallback(v.pipe(v.string(), v.minLength(1)), downloadFolderFallback),
@@ -42,7 +42,7 @@ export function defaultsSchema(downloadFolderFallback: string) {
       DEFAULT_SETTINGS.searchResultsCount,
     ),
     queuePanelPosition: v.fallback(
-      v.picklist(["bottom", "left", "right", "top"]),
+      v.picklist(QUEUE_PANEL_POSITIONS),
       DEFAULT_SETTINGS.queuePanelPosition,
     ),
     embedMetadata: v.fallback(v.boolean(), DEFAULT_SETTINGS.embedMetadata),

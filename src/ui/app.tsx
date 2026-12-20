@@ -7,7 +7,8 @@ import { createDownloadQueue } from "@/download-queue/queue";
 import { createYoutubeExtractionService } from "@/extraction/index";
 import { applyLanguage } from "@/i18n/index";
 import { createMediaPipeline } from "@/media-pipeline/index";
-import { palette } from "@/ui/theme";
+import { checkForUpdate, cleanupOldBinary } from "@/updater/index";
+import { glyphs, palette } from "@/ui/theme";
 import { HOME_SCREEN, type FlowState } from "@/ui/flow";
 import { ServicesProvider, useServices, type Services } from "@/ui/services-context";
 import { connectQueueStore } from "@/ui/queue-store";
@@ -31,6 +32,9 @@ export function App() {
   const [services, setServices] = useState<Services | undefined>(undefined);
 
   useEffect(() => {
+    void cleanupOldBinary();
+    const updateAbort = new AbortController();
+
     loadDefaults().then(async (defaults) => {
       await applyLanguage(defaults.language);
       const extraction = createYoutubeExtractionService();
@@ -48,12 +52,28 @@ export function App() {
         downloadQueue,
         updateDefaults: (updated) => {
           void applyLanguage(updated.language);
+          downloadQueue.setMaxConcurrentDownloads(updated.maxConcurrentDownloads);
           setServices((current) =>
             current === undefined ? current : { ...current, defaults: updated },
           );
         },
+        setAvailableUpdate: (availableUpdate) => {
+          setServices((current) =>
+            current === undefined ? current : { ...current, availableUpdate },
+          );
+        },
+      });
+
+      // Non-blocking background update check; fails silently when offline.
+      void checkForUpdate({ signal: updateAbort.signal }).then((result) => {
+        if (result.kind !== "available") return;
+        setServices((current) =>
+          current === undefined ? current : { ...current, availableUpdate: result },
+        );
       });
     });
+
+    return () => updateAbort.abort();
   }, []);
 
   return (
@@ -84,7 +104,7 @@ function StartingUp() {
       }}
     >
       <text>
-        <span fg={palette.accent}>▶ </span>
+        <span fg={palette.accent}>{glyphs.play} </span>
         <span fg={palette.text}>{t("app.title")}</span>
       </text>
       <text fg={palette.dimmer}>{t("app.tagline")}</text>
