@@ -35,7 +35,7 @@ export type Playlist = {
   readonly videoCount: number;
 };
 
-export type SourceContainer = "mp4" | "webm";
+export type SourceContainer = "mp4" | "webm" | "hls";
 
 export type SourceVideoCodec = "av1" | "h264" | "h265" | "vp9";
 

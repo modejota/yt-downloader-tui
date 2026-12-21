@@ -252,4 +252,68 @@ describe("media-pipeline module", () => {
     const stats = await fs.stat(destinationPath);
     expect(stats.size).toBeGreaterThan(0);
   }, 30000);
+
+  it("GIVEN an HLS playlist of concatenated audio segments WHEN transcoding to MP3 THEN streams segments in order and writes a valid MP3", async () => {
+    const wav = buildSyntheticWav();
+    const mid = Math.floor(wav.length / 2);
+    const seg0 = wav.slice(0, mid);
+    const seg1 = wav.slice(mid);
+
+    const server = Bun.serve({
+      port: 0,
+      fetch(request) {
+        const pathname = new URL(request.url).pathname;
+
+        if (pathname === "/index.m3u8") {
+          return new Response(
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:0.1,\n/seg0\n#EXTINF:0.1,\n/seg1\n#EXT-X-ENDLIST\n",
+            { headers: { "content-type": "application/vnd.apple.mpegurl" } },
+          );
+        }
+
+        if (pathname === "/seg0") return new Response(seg0);
+
+        if (pathname === "/seg1") return new Response(seg1);
+
+        return new Response("not found", { status: 404 });
+      },
+    });
+
+    const destinationPath = path.join(tempDir, "hls-output.mp3");
+
+    const spec: ConversionSpec = {
+      source: {
+        role: "audio-only",
+        formatId: "234",
+        url: `http://localhost:${server.port}/index.m3u8`,
+        container: "hls",
+        audioCodec: "aac",
+        bitrateBps: 128_000,
+        approximateSizeBytes: wav.length,
+      },
+      selection: {
+        format: "mp3",
+        bitrateKbps: 64,
+        qualityMode: "cbr",
+        trim: undefined,
+      },
+      destinationPath,
+      metadata: undefined,
+    };
+
+    const events: ConversionProgress[] = [];
+
+    try {
+      for await (const event of createMediaPipeline().convert(spec, new AbortController().signal)) {
+        events.push(event);
+      }
+    } finally {
+      server.stop(true);
+    }
+
+    expect(events.some((event) => event.stage === "downloading")).toBe(true);
+    expect(events.at(-1)).toEqual({ stage: "done", outputPath: destinationPath });
+    const stats = await fs.stat(destinationPath);
+    expect(stats.size).toBeGreaterThan(0);
+  }, 30000);
 });

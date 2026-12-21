@@ -5,6 +5,7 @@ import type { Innertube } from "youtubei.js";
 import type { ExtractionService, PlaylistPage, ResolvedSource, SearchPage } from "@/domain/ports";
 import type { FormatCandidate, PlaylistId, Video, VideoId } from "@/domain/media";
 import { DomainError } from "@/errors/domain-error";
+import { parseHlsAudioCandidates } from "@/extraction/hls";
 import {
   isMixPlaylistId,
   mapBasicVideoInfo,
@@ -290,6 +291,46 @@ export function createYoutubeExtractionService(): ExtractionService {
     }
   }
 
+  async function fetchHlsAudioCandidates(
+    hlsManifestUrl: string,
+    signal: AbortSignal,
+  ): Promise<readonly FormatCandidate[]> {
+    try {
+      const response = await fetch(hlsManifestUrl, { signal });
+
+      if (!response.ok) return [];
+
+      return parseHlsAudioCandidates(await response.text());
+    } catch (cause) {
+      if (signal.aborted) throw cause;
+
+      return [];
+    }
+  }
+
+  async function extractDirectCandidates(
+    client: Innertube,
+    raw: Awaited<ReturnType<Innertube["getBasicInfo"]>>,
+  ): Promise<readonly FormatCandidate[]> {
+    const allFormats = [
+      ...(raw.streaming_data?.formats ?? []),
+      ...(raw.streaming_data?.adaptive_formats ?? []),
+    ];
+
+    // Some listed formats carry no decipherable URL (e.g. SABR-only); skip them individually.
+    const candidates = await Promise.all(
+      allFormats.map(async (format) => {
+        try {
+          return mapFormat(format, await format.decipher(client.session.player)) ?? [];
+        } catch {
+          return [];
+        }
+      }),
+    );
+
+    return candidates.flat();
+  }
+
   async function getFormatCandidates(
     videoId: VideoId,
     signal: AbortSignal,
@@ -298,26 +339,48 @@ export function createYoutubeExtractionService(): ExtractionService {
 
     try {
       const client = await getClient();
-      // ANDROID is the one client whose stream URLs are reliably fetchable.
-      const raw = await client.getBasicInfo(videoId, { client: "ANDROID" });
 
-      const allFormats = [
-        ...(raw.streaming_data?.formats ?? []),
-        ...(raw.streaming_data?.adaptive_formats ?? []),
-      ];
+      // YouTube migrated ANDROID/WEB adaptive audio to SABR-only and rate-limits/blocks direct
+      // byte-range downloads past 1 MB. VISIONOS exposes an HLS manifest whose ADTS AAC audio
+      // segments stream reliably at full speed without SABR or PO-token gating.
+      let lastError: unknown;
 
-      // Some listed formats carry no decipherable URL; skip them individually.
-      const candidates = await Promise.all(
-        allFormats.map(async (format) => {
-          try {
-            return mapFormat(format, await format.decipher(client.session.player)) ?? [];
-          } catch {
-            return [];
-          }
-        }),
-      );
+      try {
+        const visionOs = await client.getBasicInfo(videoId, { client: "VISIONOS" });
+        const hlsUrl = visionOs.streaming_data?.hls_manifest_url;
 
-      return candidates.flat();
+        if (hlsUrl !== undefined && hlsUrl.length > 0) {
+          const hlsCandidates = await fetchHlsAudioCandidates(hlsUrl, signal);
+
+          if (hlsCandidates.length > 0) return hlsCandidates;
+        }
+
+        const visionOsDirect = await extractDirectCandidates(client, visionOs);
+
+        if (visionOsDirect.length > 0) return visionOsDirect;
+      } catch (cause) {
+        if (signal.aborted) throw cause;
+        lastError = cause;
+      }
+
+      // Fallback clients in case VISIONOS has no HLS/direct formats for a particular video.
+      for (const fallbackClient of ["ANDROID", "MWEB", "TV_SIMPLY"] as const) {
+        signal.throwIfAborted();
+
+        try {
+          const raw = await client.getBasicInfo(videoId, { client: fallbackClient });
+          const direct = await extractDirectCandidates(client, raw);
+
+          if (direct.length > 0) return direct;
+        } catch (cause) {
+          if (signal.aborted) throw cause;
+          lastError = cause;
+        }
+      }
+
+      if (lastError !== undefined) throw lastError;
+
+      return [];
     } catch (cause) {
       throw toDomainError(cause, { videoId });
     }
